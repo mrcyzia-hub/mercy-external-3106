@@ -90,21 +90,82 @@ enum ContainerStore {
         "com.apple.compass", "com.apple.Magnifier", "com.apple.DocumentsApp"
     ]
 
+    // A data-container UUID is stable for the lifetime of the app install, so a
+    // resolved bundle id -> container path pair is cached in memory and in
+    // UserDefaults. Without this every ON/OFF toggle re-ran the whole fallback
+    // chain (MCM activate, container index rebuild, metadata scan), which on
+    // iOS 26/27 can take tens of seconds per call.
+    private static let resolvedContainerPathsLock = NSLock()
+    private static var resolvedContainerPathsMemory: [String: String] = [:]
+    private static let resolvedContainerPathsDefaultsKey = "containerStore.resolvedContainerPaths.v1"
+
+    static func cachedResolvedContainerPath(for bundleID: String) -> String? {
+        resolvedContainerPathsLock.lock()
+        let memory = resolvedContainerPathsMemory[bundleID]
+        resolvedContainerPathsLock.unlock()
+        let stored = memory
+            ?? ((UserDefaults.standard.dictionary(forKey: resolvedContainerPathsDefaultsKey) as? [String: String])?[bundleID])
+        guard let path = stored, isApplicationContainerPath(path) else { return nil }
+        var info = stat()
+        if lstat(path, &info) == 0 { return path }
+        // A sandbox denial while stat-ing the container root is expected before
+        // a grant; trust the previously validated path. Only a definitive
+        // "does not exist" (app was reinstalled) drops the cache entry.
+        if errno == EACCES || errno == EPERM { return path }
+        forgetResolvedContainerPath(for: bundleID)
+        return nil
+    }
+
+    static func rememberResolvedContainerPath(_ path: String, for bundleID: String) {
+        resolvedContainerPathsLock.lock()
+        defer { resolvedContainerPathsLock.unlock() }
+        guard isApplicationContainerPath(path) else { return }
+        resolvedContainerPathsMemory[bundleID] = path
+        var stored = (UserDefaults.standard.dictionary(forKey: resolvedContainerPathsDefaultsKey) as? [String: String]) ?? [:]
+        if stored[bundleID] != path {
+            stored[bundleID] = path
+            UserDefaults.standard.set(stored, forKey: resolvedContainerPathsDefaultsKey)
+        }
+    }
+
+    static func forgetResolvedContainerPath(for bundleID: String) {
+        resolvedContainerPathsLock.lock()
+        defer { resolvedContainerPathsLock.unlock() }
+        resolvedContainerPathsMemory.removeValue(forKey: bundleID)
+        if var stored = UserDefaults.standard.dictionary(forKey: resolvedContainerPathsDefaultsKey) as? [String: String],
+           stored.removeValue(forKey: bundleID) != nil {
+            UserDefaults.standard.set(stored, forKey: resolvedContainerPathsDefaultsKey)
+        }
+    }
+
+    static func invalidateResolvedContainerPaths() {
+        resolvedContainerPathsLock.lock()
+        resolvedContainerPathsMemory.removeAll()
+        UserDefaults.standard.removeObject(forKey: resolvedContainerPathsDefaultsKey)
+        resolvedContainerPathsLock.unlock()
+    }
+
     static func resolveAppContainerPath(bundleID: String) -> String? {
         guard (try? PatchPathValidator.canonicalBundleIdentifier(bundleID)) == bundleID else {
             return nil
+        }
+        // O(1) fast path: path resolved earlier for this bundle id.
+        if let cached = cachedResolvedContainerPath(for: bundleID) {
+            return cached
         }
         // The LaunchServices store pairs a bundle id with its data container
         // even when MCM activation and the metadata plist are unavailable.
         if let mapped = launchServicesSnapshot()?.containerPath(forBundleID: bundleID),
            isApplicationContainerPath(mapped) {
             log("patch: LaunchServices store resolved \(bundleID)")
+            rememberResolvedContainerPath(mapped, for: bundleID)
             return mapped
         }
         var lookupError: NSString?
         if let path = MCMActivateContainerPath(2, bundleID, false, &lookupError),
            isApplicationContainerPath(path) {
             log("patch: MHA-C2 resolved \(bundleID)")
+            rememberResolvedContainerPath(path, for: bundleID)
             return path
         }
         let detail = lookupError.map(String.init) ?? "unavailable"
@@ -115,11 +176,13 @@ enum ContainerStore {
         if let mapped = worse_query_identifier_paths()[bundleID],
            isApplicationContainerPath(mapped) {
             log("patch: container index resolved \(bundleID)")
+            rememberResolvedContainerPath(mapped, for: bundleID)
             return mapped
         }
         if let reverse = worse_query_path_identifiers().first(where: { $0.value == bundleID })?.key,
            isApplicationContainerPath(reverse) {
             log("patch: reverse container index resolved \(bundleID)")
+            rememberResolvedContainerPath(reverse, for: bundleID)
             return reverse
         }
 
@@ -127,14 +190,18 @@ enum ContainerStore {
         // tokens (e.g. iOS 18.1.x): scan the app-data root with the inode
         // walk and read each container's MCM metadata plist directly. The
         // raw reads only succeed when the sandbox escape is active.
-        if let scanned = resolveAppContainerPathByMetadataScan(bundleID: bundleID) {
+        if let scanned = resolveAppContainerPathByMetadataScan(bundleID: bundleID, skipResolvedCache: true) {
             log("patch: filesystem metadata scan resolved \(bundleID)")
+            rememberResolvedContainerPath(scanned, for: bundleID)
             return scanned
         }
         return nil
     }
 
-    static func resolveAppContainerPathByMetadataScan(bundleID: String) -> String? {
+    static func resolveAppContainerPathByMetadataScan(bundleID: String, skipResolvedCache: Bool = false) -> String? {
+        if !skipResolvedCache, let cached = cachedResolvedContainerPath(for: bundleID) {
+            return cached
+        }
         // iOS < 26: kernel R/W is enough, no need to require full sandbox escape
         if KernelExploit.requiresSandboxEscape, !KernelExploit.hasSandboxAccess() {
             log("patch: metadata scan skipped — sandbox access not active")
@@ -151,6 +218,7 @@ enum ContainerStore {
                   metadata.bundleID == bundleID else { continue }
             let canonical = ContainerDiscoveryMerger.canonicalPath(dir)
             guard isApplicationContainerPath(canonical) else { continue }
+            rememberResolvedContainerPath(canonical, for: bundleID)
             return canonical
         }
         return nil

@@ -209,9 +209,15 @@ final class RemotePatchService: ObservableObject {
         guard let baseProject = item.project else {
             throw PatchPackageError.invalidProject
         }
+        let started = Date()
         let project = item.summary.schemaVersion >= 2 && item.canInspectContents
             ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
             : baseProject
+        let synced = Date()
         _ = try DevicePatchService.apply(project: project)
+        log(String(format: "patch: toggle ON sync=%.2fs device=%.2fs total=%.2fs",
+                   synced.timeIntervalSince(started),
+                   Date().timeIntervalSince(synced),
+                   Date().timeIntervalSince(started)))
     }
 }

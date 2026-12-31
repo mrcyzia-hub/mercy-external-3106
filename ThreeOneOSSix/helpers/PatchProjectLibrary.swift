@@ -375,6 +375,7 @@ enum PatchProjectLibrary {
               let contentKey = item.contentKey else {
             throw PatchPackageError.invalidProject
         }
+        let syncStarted = Date()
         let workspace = try PatchWorkspaceService.ensureWorkspace(
             for: baseProject,
             fileManager: fileManager
@@ -388,6 +389,9 @@ enum PatchProjectLibrary {
             workspaceURL: workspace,
             fileManager: fileManager
         ) {
+            if Date().timeIntervalSince(syncStarted) > 1 {
+                log(String(format: "patch: workspace sync fast-path took %.2fs", Date().timeIntervalSince(syncStarted)))
+            }
             return baseProject
         }
         let project = try PatchWorkspaceService.snapshot(
@@ -413,6 +417,7 @@ enum PatchProjectLibrary {
             workspaceURL: workspace,
             fileManager: fileManager
         )
+        log(String(format: "patch: workspace sync full pass took %.2fs", Date().timeIntervalSince(syncStarted)))
         return project
     }
 

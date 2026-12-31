@@ -2,9 +2,11 @@ import Foundation
 
 enum DevicePatchService {
     static func apply(project: PatchProject) throws -> PatchTransactionReceipt {
+        let started = Date()
         let bundleIDs = orderedBundleIdentifiers(in: project)
         return try withResolvedContainers(bundleIDs: bundleIDs) { roots in
-            try PatchTransaction.apply(
+            let coreStarted = Date()
+            let receipt = try PatchTransaction.apply(
                 project: project,
                 backupRoot: try PatchProjectLibrary.backupRootURL(),
                 containerResolver: { bundleID in
@@ -15,6 +17,11 @@ enum DevicePatchService {
                 },
                 backupCenter: .shared
             )
+            log(String(format: "patch: apply timing resolve=%.2fs core=%.2fs total=%.2fs",
+                       coreStarted.timeIntervalSince(started),
+                       Date().timeIntervalSince(coreStarted),
+                       Date().timeIntervalSince(started)))
+            return receipt
         }
     }
 
@@ -37,8 +44,10 @@ enum DevicePatchService {
         receipt: PatchTransactionReceipt,
         allowChangedTargets: Bool = false
     ) throws {
+        let started = Date()
         let bundleIDs = try PatchTransaction.requiredBundleIdentifiers(for: receipt)
         try withResolvedContainers(bundleIDs: bundleIDs) { roots in
+            let coreStarted = Date()
             try PatchTransaction.restore(
                 receipt: receipt,
                 allowChangedTargets: allowChangedTargets,
@@ -49,6 +58,10 @@ enum DevicePatchService {
                     return root
                 }
             )
+            log(String(format: "patch: restore timing resolve=%.2fs core=%.2fs total=%.2fs",
+                       coreStarted.timeIntervalSince(started),
+                       Date().timeIntervalSince(coreStarted),
+                       Date().timeIntervalSince(started)))
         }
     }
 

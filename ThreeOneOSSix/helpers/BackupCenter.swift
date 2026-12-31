@@ -1026,3 +1026,138 @@ enum VerifiedFileWriter {
         }
     }
 }
+
+// MARK: - Fast file identity helpers shared by patch apply/restore
+
+/// APFS copy-on-write clone with copy fallback. On Apple File System a clone
+/// is O(1) regardless of file size, which removes the full byte copy from
+/// patch apply (backup) and restore.
+enum PatchFileClone {
+    /// Returns true when the destination was created with clonefile(2).
+    @discardableResult
+    static func cloneOrCopy(from source: URL, to destination: URL) throws -> Bool {
+        let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: destination.path) {
+            try fileManager.removeItem(at: destination)
+        }
+        var cloned = false
+        source.withUnsafeFileSystemRepresentation { sourcePath in
+            destination.withUnsafeFileSystemRepresentation { destinationPath in
+                guard let sourcePath, let destinationPath else { return }
+                cloned = clonefile(sourcePath, destinationPath, 0) == 0
+            }
+        }
+        if !cloned {
+            try fileManager.copyItem(at: source, to: destination)
+        }
+        return cloned
+    }
+}
+
+/// In-memory SHA-256 cache keyed by (path, dev, inode, size, mtime).
+/// A file whose identity metadata did not change is never hashed twice;
+/// any write updates mtime/size/inode and therefore invalidates the entry.
+enum PatchFileDigestCache {
+    struct StatInfo {
+        let size: Int64
+        let mtimeSec: Int64
+        let mtimeNsec: Int64
+    }
+
+    private struct Key: Hashable {
+        let path: String
+        let device: UInt64
+        let inode: UInt64
+        let size: Int64
+        let mtimeSec: Int64
+        let mtimeNsec: Int64
+    }
+
+    private static let lock = NSLock()
+    private static var digests: [Key: Data] = [:]
+    private static var order: [Key] = []
+    private static let limit = 512
+
+    static func statInfo(_ url: URL) -> StatInfo? {
+        let path = url.standardizedFileURL.path
+        var info = stat()
+        guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+        return StatInfo(
+            size: Int64(info.st_size),
+            mtimeSec: Int64(info.st_mtimespec.tv_sec),
+            mtimeNsec: Int64(info.st_mtimespec.tv_nsec)
+        )
+    }
+
+    private static func key(for url: URL) -> Key? {
+        let path = url.standardizedFileURL.path
+        var info = stat()
+        guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+        return Key(
+            path: path,
+            device: UInt64(info.st_dev),
+            inode: UInt64(info.st_ino),
+            size: Int64(info.st_size),
+            mtimeSec: Int64(info.st_mtimespec.tv_sec),
+            mtimeNsec: Int64(info.st_mtimespec.tv_nsec)
+        )
+    }
+
+    static func digest(at url: URL) throws -> Data {
+        if let key = key(for: url) {
+            lock.lock()
+            let cached = digests[key]
+            lock.unlock()
+            if let cached { return cached }
+        }
+        let computed = try computeDigest(at: url)
+        storeDigest(computed, for: url)
+        return computed
+    }
+
+    static func storeDigest(_ digest: Data, for url: URL) {
+        guard let key = key(for: url) else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        if digests[key] == nil { order.append(key) }
+        digests[key] = digest
+        while order.count > limit {
+            let old = order.removeFirst()
+            digests.removeValue(forKey: old)
+        }
+    }
+
+    static func hex(_ digest: Data) -> String {
+        digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func hexString(_ digest: Data) -> String { hex(digest) }
+
+    static func hexDigest(at url: URL) throws -> String {
+        hex(try digest(at: url))
+    }
+
+    private static func computeDigest(at url: URL) throws -> Data {
+        // mmap + 4 MB slices avoids per-chunk read/copy overhead on large files.
+        if let mapped = try? Data(contentsOf: url, options: .mappedIfSafe) {
+            var hasher = SHA256()
+            let chunkSize = 4 * 1024 * 1024
+            mapped.withUnsafeBytes { raw in
+                var offset = 0
+                while offset < raw.count {
+                    let end = min(offset + chunkSize, raw.count)
+                    hasher.update(bufferPointer: UnsafeRawBufferPointer(rebasing: raw[offset..<end]))
+                    offset = end
+                }
+            }
+            return Data(hasher.finalize())
+        }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try handle.read(upToCount: 4 * 1024 * 1024), !chunk.isEmpty {
+            hasher.update(data: chunk)
+        }
+        return Data(hasher.finalize())
+    }
+}
