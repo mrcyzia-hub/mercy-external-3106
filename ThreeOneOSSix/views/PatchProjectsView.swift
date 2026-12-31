@@ -93,6 +93,9 @@ struct PatchProjectsView: View {
     @State private var selectedTab: PanelTab = .aim
     @State private var showDeveloperInfo = false
 
+    init(onOpenSettings: @escaping () -> Void = {}, onOpenLogs: @escaping () -> Void = {}) {
+        _ = (onOpenSettings, onOpenLogs)
+    }
     private func remotePatches(in category: String, for game: GameChoice) -> [RemotePatch] {
         remote.patches.filter {
             $0.category.lowercased() == category && $0.gameKey == game.gameKey
