@@ -22,6 +22,8 @@ enum PatchWorkspaceService {
     }
 
     private static let manifestFilename = ".3106-project.plist"
+    // Legacy in-workspace marker name; snapshot still ignores it so devices
+    // that already have one recover cleanly.
     private static let syncStateFilename = ".3106-sync-state.plist"
     private static let manifestSchemaVersion = 1
     private static let syncStateSchemaVersion = 1
@@ -245,11 +247,22 @@ enum PatchWorkspaceService {
     /// after it was created from the same project that was saved to the
     /// package. `synchronizeWorkspace` can then skip re-encoding the whole
     /// package when nothing in the workspace changed.
+    /// The sync marker lives beside the workspace folder (hidden file in the
+    /// Patches root), never inside it, so workspace enumeration only ever sees
+    /// bundle folders.
+    private static func syncStateURL(projectID: UUID, workspaceURL: URL) -> URL {
+        workspaceURL.deletingLastPathComponent()
+            .appendingPathComponent(".3106-sync-\(projectID.uuidString).plist")
+    }
+
     static func writeSyncStateIfPossible(
         for project: PatchProject,
         workspaceURL: URL,
         fileManager: FileManager = .default
     ) {
+        // Clean up the legacy in-workspace marker if an earlier build left one.
+        try? fileManager.removeItem(at: workspaceURL.appendingPathComponent(syncStateFilename))
+        let stateURL = syncStateURL(projectID: project.id, workspaceURL: workspaceURL)
         var entries: [SyncState.Entry] = []
         for rule in project.rules {
             guard let target = try? workspaceTarget(
@@ -260,7 +273,7 @@ enum PatchWorkspaceService {
             ), let info = statInfo(target) else {
                 // Incomplete state -> remove any old marker so the next sync
                 // performs the full safe path.
-                try? fileManager.removeItem(at: workspaceURL.appendingPathComponent(syncStateFilename))
+                try? fileManager.removeItem(at: stateURL)
                 return
             }
             entries.append(SyncState.Entry(
@@ -280,7 +293,7 @@ enum PatchWorkspaceService {
         encoder.outputFormat = .binary
         guard let data = try? encoder.encode(state) else { return }
         try? data.write(
-            to: workspaceURL.appendingPathComponent(syncStateFilename),
+            to: stateURL,
             options: [.atomic, .completeFileProtection]
         )
     }
@@ -290,7 +303,8 @@ enum PatchWorkspaceService {
         workspaceURL: URL,
         fileManager: FileManager = .default
     ) -> Bool {
-        guard let data = try? Data(contentsOf: workspaceURL.appendingPathComponent(syncStateFilename)),
+        let stateURL = syncStateURL(projectID: project.id, workspaceURL: workspaceURL)
+        guard let data = try? Data(contentsOf: stateURL),
               let state = try? PropertyListDecoder().decode(SyncState.self, from: data),
               state.schemaVersion == syncStateSchemaVersion,
               state.projectID == project.id,
@@ -359,7 +373,14 @@ enum PatchWorkspaceService {
                 .isSymbolicLinkKey
             ],
             options: []
-        ).filter { $0.lastPathComponent != manifestFilename }
+        ).filter { url in
+            // Workspace metadata files (manifest, sync markers) are never
+            // bundle folders; ignore every hidden top-level entry.
+            let name = url.lastPathComponent
+            return name != manifestFilename
+                && name != syncStateFilename
+                && !name.hasPrefix(".")
+        }
 
         var discoveredBundles: [String] = []
         var directories: [PatchDirectory] = []
@@ -464,6 +485,7 @@ enum PatchWorkspaceService {
             return
         }
         try fileManager.removeItem(at: workspace)
+        try? fileManager.removeItem(at: syncStateURL(projectID: projectID, workspaceURL: workspace))
         removeCachedWorkspace(for: projectID)
     }
 
