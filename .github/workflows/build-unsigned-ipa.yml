@@ -21,6 +21,9 @@ jobs:
           xcodebuild -version
           xcodebuild -list -project ThreeOneOSSix.xcodeproj
 
+      - name: Make test scripts executable
+        run: chmod +x Tests/*.sh scripts/* 2>/dev/null || true
+
       - name: Policy tests
         run: bash Tests/run_policy_tests.sh
 
