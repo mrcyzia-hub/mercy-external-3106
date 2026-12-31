@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 enum PatchWorkspaceService {
@@ -7,8 +8,26 @@ enum PatchWorkspaceService {
         var displayName: String
     }
 
+    private struct SyncState: Codable {
+        struct Entry: Codable {
+            let bundleID: String
+            let relativePath: String
+            let size: Int64
+            let mtimeSec: Int64
+            let mtimeNsec: Int64
+        }
+        let schemaVersion: Int
+        let projectID: UUID
+        let entries: [Entry]
+    }
+
     private static let manifestFilename = ".3106-project.plist"
+    private static let syncStateFilename = ".3106-sync-state.plist"
     private static let manifestSchemaVersion = 1
+    private static let syncStateSchemaVersion = 1
+
+    private static let cacheLock = NSLock()
+    private static var workspaceCache: [UUID: URL] = [:]
 
     static func documentsRootURL(fileManager: FileManager = .default) throws -> URL {
         try fileManager.url(
@@ -97,6 +116,8 @@ enum PatchWorkspaceService {
                 workspaceURL: staging
             )
             try fileManager.moveItem(at: staging, to: destination)
+            setCachedWorkspace(destination, for: project.id)
+            writeSyncStateIfPossible(for: project, workspaceURL: destination, fileManager: fileManager)
             return destination
         } catch let error as PatchPackageError {
             throw error
@@ -149,6 +170,7 @@ enum PatchWorkspaceService {
             if fileManager.fileExists(atPath: displaced.path) {
                 try fileManager.removeItem(at: displaced)
             }
+            setCachedWorkspace(replacement, for: project.id)
             return replacement
         } catch {
             if let replacement = workspaceURL(
@@ -170,6 +192,13 @@ enum PatchWorkspaceService {
         patchesRoot: URL? = nil,
         fileManager: FileManager = .default
     ) -> URL? {
+        // Fast path: an already-resolved workspace for this process.
+        if patchesRoot == nil, let cached = cachedWorkspace(for: projectID),
+           let manifest = try? readManifest(workspaceURL: cached),
+           manifest.schemaVersion == manifestSchemaVersion,
+           manifest.projectID == projectID {
+            return cached
+        }
         guard let root = try? patchesRoot ?? patchesRootURL(fileManager: fileManager),
               let candidates = try? fileManager.contentsOfDirectory(
                 at: root,
@@ -184,9 +213,117 @@ enum PatchWorkspaceService {
                   let manifest = try? readManifest(workspaceURL: candidate),
                   manifest.schemaVersion == manifestSchemaVersion,
                   manifest.projectID == projectID else { continue }
+            if patchesRoot == nil { setCachedWorkspace(candidate, for: projectID) }
             return candidate
         }
         return nil
+    }
+
+    // MARK: - Workspace lookup cache
+
+    private static func cachedWorkspace(for projectID: UUID) -> URL? {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        return workspaceCache[projectID]
+    }
+
+    private static func setCachedWorkspace(_ url: URL, for projectID: UUID) {
+        cacheLock.lock()
+        workspaceCache[projectID] = url
+        cacheLock.unlock()
+    }
+
+    private static func removeCachedWorkspace(for projectID: UUID) {
+        cacheLock.lock()
+        workspaceCache.removeValue(forKey: projectID)
+        cacheLock.unlock()
+    }
+
+    // MARK: - Sync state (skip package re-encode when workspace is unchanged)
+
+    /// Records the stat identity of every rule file in the workspace right
+    /// after it was created from the same project that was saved to the
+    /// package. `synchronizeWorkspace` can then skip re-encoding the whole
+    /// package when nothing in the workspace changed.
+    static func writeSyncStateIfPossible(
+        for project: PatchProject,
+        workspaceURL: URL,
+        fileManager: FileManager = .default
+    ) {
+        var entries: [SyncState.Entry] = []
+        for rule in project.rules {
+            guard let target = try? workspaceTarget(
+                bundleID: rule.bundleID,
+                relativePath: rule.relativePath,
+                workspaceRoot: workspaceURL,
+                isDirectory: false
+            ), let info = statInfo(target) else {
+                // Incomplete state -> remove any old marker so the next sync
+                // performs the full safe path.
+                try? fileManager.removeItem(at: workspaceURL.appendingPathComponent(syncStateFilename))
+                return
+            }
+            entries.append(SyncState.Entry(
+                bundleID: rule.bundleID,
+                relativePath: rule.relativePath,
+                size: info.size,
+                mtimeSec: info.mtimeSec,
+                mtimeNsec: info.mtimeNsec
+            ))
+        }
+        let state = SyncState(
+            schemaVersion: syncStateSchemaVersion,
+            projectID: project.id,
+            entries: entries
+        )
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        guard let data = try? encoder.encode(state) else { return }
+        try? data.write(
+            to: workspaceURL.appendingPathComponent(syncStateFilename),
+            options: [.atomic, .completeFileProtection]
+        )
+    }
+
+    static func syncStateMatches(
+        project: PatchProject,
+        workspaceURL: URL,
+        fileManager: FileManager = .default
+    ) -> Bool {
+        guard let data = try? Data(contentsOf: workspaceURL.appendingPathComponent(syncStateFilename)),
+              let state = try? PropertyListDecoder().decode(SyncState.self, from: data),
+              state.schemaVersion == syncStateSchemaVersion,
+              state.projectID == project.id,
+              state.entries.count == project.rules.count else {
+            return false
+        }
+        var byKey: [String: SyncState.Entry] = [:]
+        for entry in state.entries {
+            byKey[entry.bundleID + "\0" + entry.relativePath] = entry
+        }
+        for rule in project.rules {
+            guard let entry = byKey[rule.bundleID + "\0" + rule.relativePath],
+                  let target = try? workspaceTarget(
+                    bundleID: rule.bundleID,
+                    relativePath: rule.relativePath,
+                    workspaceRoot: workspaceURL,
+                    isDirectory: false
+                  ),
+                  let info = statInfo(target),
+                  info.size == entry.size,
+                  info.mtimeSec == entry.mtimeSec,
+                  info.mtimeNsec == entry.mtimeNsec else {
+                return false
+            }
+        }
+        return true
+    }
+
+    private static func statInfo(_ url: URL) -> (size: Int64, mtimeSec: Int64, mtimeNsec: Int64)? {
+        let path = url.standardizedFileURL.path
+        var info = stat()
+        guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+        return (Int64(info.st_size), Int64(info.st_mtimespec.tv_sec), Int64(info.st_mtimespec.tv_nsec))
     }
 
     static func snapshot(
@@ -327,6 +464,7 @@ enum PatchWorkspaceService {
             return
         }
         try fileManager.removeItem(at: workspace)
+        removeCachedWorkspace(for: projectID)
     }
 
     private static func workspaceTarget(

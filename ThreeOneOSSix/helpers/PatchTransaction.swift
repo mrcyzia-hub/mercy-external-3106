@@ -45,6 +45,11 @@ enum PatchTransaction {
         let originalDigest: Data?
         let replacementDigest: Data
         let appliedFilename: String?
+        // Post-apply file identity: lets restore detect an untouched target
+        // with a single stat() instead of re-hashing a large file.
+        var appliedSize: Int64?
+        var appliedModTimeSec: Int64?
+        var appliedModTimeNsec: Int64?
     }
 
     private struct DirectoryRecord: Codable {
@@ -59,7 +64,7 @@ enum PatchTransaction {
         let projectID: UUID
         let createdAt: Date
         var status: Status
-        let records: [Record]
+        var records: [Record]
         let createdDirectories: [DirectoryRecord]?
     }
 
@@ -95,6 +100,7 @@ enum PatchTransaction {
     private static let minimumSchemaVersion = 1
     private static let schemaVersion = 2
     private static let journalFilename = "journal.plist"
+    private static let activeMarkerFilename = ".active"
 
     static func apply(
         project: PatchProject,
@@ -233,14 +239,18 @@ enum PatchTransaction {
                 var originalDigest: Data?
                 if let backupFilename {
                     let backupURL = transactionDirectory.appendingPathComponent(backupFilename)
-                    try fileManager.copyItem(at: resolved.target, to: backupURL)
-                    originalDigest = try digestFile(backupURL)
+                    // Hash the live target once (cached), then make an APFS
+                    // copy-on-write clone: instant for any file size.
+                    originalDigest = try digestFile(resolved.target)
+                    try PatchFileClone.cloneOrCopy(from: resolved.target, to: backupURL)
+                    PatchFileDigestCache.storeDigest(originalDigest!, for: backupURL)
                 }
                 let replacementDigest = digest(resolved.rule.replacementData)
                 if let appliedFilename {
                     let appliedURL = transactionDirectory.appendingPathComponent(appliedFilename)
                     try resolved.rule.replacementData.write(to: appliedURL, options: .atomic)
-                    guard try digestFile(appliedURL) == replacementDigest else {
+                    let appliedSize = (try? appliedURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1
+                    guard appliedSize == resolved.rule.replacementData.count else {
                         throw PatchPackageError.applyFailed
                     }
                 }
@@ -302,15 +312,41 @@ enum PatchTransaction {
                     resolved.target.deletingLastPathComponent().path
                 )
                 if parentGrant >= 0 { targetGrants.append(parentGrant) }
+                let appliedSourceURL = records[index].appliedFilename.map {
+                    transactionDirectory.appendingPathComponent($0)
+                }
                 if let backupCenter {
-                    try VerifiedFileWriter.write(
-                        resolved.rule.replacementData,
+                    if let appliedSourceURL {
+                        // Clone the already-written applied payload into place
+                        // instead of writing the bytes a second time.
+                        try VerifiedFileWriter.writeCloned(
+                            from: appliedSourceURL,
+                            expectedSHA256Hex: PatchFileDigestCache.hexString(records[index].replacementDigest),
+                            to: resolved.target,
+                            feature: .patch,
+                            reason: "patch \(project.name)/\(resolved.rule.relativePath)",
+                            containerPath: roots[resolved.rule.bundleID]?.path,
+                            bundleID: resolved.rule.bundleID,
+                            center: backupCenter
+                        )
+                    } else {
+                        try VerifiedFileWriter.write(
+                            resolved.rule.replacementData,
+                            to: resolved.target,
+                            feature: .patch,
+                            reason: "patch \(project.name)/\(resolved.rule.relativePath)",
+                            containerPath: roots[resolved.rule.bundleID]?.path,
+                            bundleID: resolved.rule.bundleID,
+                            center: backupCenter,
+                            expectedSHA256Hex: PatchFileDigestCache.hexString(records[index].replacementDigest)
+                        )
+                    }
+                } else if let appliedSourceURL {
+                    try atomicClone(
+                        appliedSourceURL,
                         to: resolved.target,
-                        feature: .patch,
-                        reason: "patch \(project.name)/\(resolved.rule.relativePath)",
-                        containerPath: roots[resolved.rule.bundleID]?.path,
-                        bundleID: resolved.rule.bundleID,
-                        center: backupCenter
+                        preservingExistingAttributes: true,
+                        fileManager: fileManager
                     )
                 } else {
                     try atomicWrite(
@@ -323,9 +359,21 @@ enum PatchTransaction {
                 guard try digestFile(resolved.target) == records[index].replacementDigest else {
                     throw PatchPackageError.applyFailed
                 }
+                if let appliedStat = PatchFileDigestCache.statInfo(resolved.target) {
+                    records[index].appliedSize = appliedStat.size
+                    records[index].appliedModTimeSec = appliedStat.mtimeSec
+                    records[index].appliedModTimeNsec = appliedStat.mtimeNsec
+                }
             }
+            journal.records = records
             journal.status = .applied
             try writeJournal(journal, to: journalURL)
+            // O(1) active-transaction pointer for latestReceipt().
+            try? Data(transactionID.uuidString.utf8).write(
+                to: transactionDirectory.deletingLastPathComponent()
+                    .appendingPathComponent(activeMarkerFilename),
+                options: .atomic
+            )
             return PatchTransactionReceipt(
                 id: transactionID,
                 projectID: project.id,
@@ -425,6 +473,11 @@ enum PatchTransaction {
                 }
                 journal.status = .restored
                 try writeJournal(journal, to: receipt.journalURL)
+                try? fileManager.removeItem(
+                    at: receipt.journalURL.deletingLastPathComponent()
+                        .deletingLastPathComponent()
+                        .appendingPathComponent(activeMarkerFilename)
+                )
             }
 
             // The restore path has already validated the target state above.
@@ -526,28 +579,53 @@ enum PatchTransaction {
         fileManager: FileManager = .default
     ) -> PatchTransactionReceipt? {
         let projectDirectory = backupRoot.appendingPathComponent(projectID.uuidString, isDirectory: true)
+
+        // Fast path: the active marker written on apply and removed on restore.
+        if let markerData = try? Data(
+            contentsOf: projectDirectory.appendingPathComponent(activeMarkerFilename)
+        ), let markerText = String(data: markerData, encoding: .utf8),
+           let markerID = UUID(uuidString: markerText.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            let url = projectDirectory
+                .appendingPathComponent(markerID.uuidString, isDirectory: true)
+                .appendingPathComponent(journalFilename)
+            if let journal = try? readJournal(url),
+               (minimumSchemaVersion...schemaVersion).contains(journal.schemaVersion),
+               journal.transactionID == markerID,
+               journal.projectID == projectID,
+               journal.status == .applied || journal.status == .prepared {
+                return PatchTransactionReceipt(
+                    id: journal.transactionID,
+                    projectID: journal.projectID,
+                    journalURL: url
+                )
+            }
+        }
+
+        // Fallback scan (installs created before the marker existed, or an
+        // interrupted marker write). Newest transaction first.
         guard let directories = try? fileManager.contentsOfDirectory(
             at: projectDirectory,
-            includingPropertiesForKeys: nil,
+            includingPropertiesForKeys: [.creationDateKey],
             options: [.skipsHiddenFiles]
         ) else { return nil }
 
-        return directories.compactMap { directory -> (Journal, URL)? in
+        let ordered = directories.sorted { lhs, rhs in
+            let left = (try? lhs.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
+            let right = (try? rhs.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
+            return left > right
+        }
+        for directory in ordered {
             let url = directory.appendingPathComponent(journalFilename)
             guard let journal = try? readJournal(url),
                   (minimumSchemaVersion...schemaVersion).contains(journal.schemaVersion),
-                  journal.status == .applied || journal.status == .prepared else { return nil }
-            return (journal, url)
-        }
-        .sorted { $0.0.createdAt > $1.0.createdAt }
-        .first
-        .map {
-            PatchTransactionReceipt(
-                id: $0.0.transactionID,
-                projectID: $0.0.projectID,
-                journalURL: $0.1
+                  journal.status == .applied || journal.status == .prepared else { continue }
+            return PatchTransactionReceipt(
+                id: journal.transactionID,
+                projectID: journal.projectID,
+                journalURL: url
             )
         }
+        return nil
     }
 
     static func appliedTargetKeys(
@@ -677,6 +755,17 @@ enum PatchTransaction {
                     relativePath: item.record.relativePath,
                     kind: .missing
                 )
+            }
+            // Fast path: the target still has the exact size and mtime that
+            // were recorded right after the patch write -> untouched.
+            if let stat = PatchFileDigestCache.statInfo(item.target),
+               let size = item.record.appliedSize,
+               let sec = item.record.appliedModTimeSec,
+               let nsec = item.record.appliedModTimeNsec,
+               stat.size == size,
+               stat.mtimeSec == sec,
+               stat.mtimeNsec == nsec {
+                return nil
             }
             guard try digestFile(item.target) != item.record.replacementDigest else {
                 return nil
@@ -955,9 +1044,6 @@ enum PatchTransaction {
             throw PatchPackageError.applyFailed
         }
         defer { try? fileManager.removeItem(at: staging) }
-        let handle = try FileHandle(forWritingTo: staging)
-        try handle.synchronize()
-        try handle.close()
         guard rename(staging.path, target.path) == 0 else {
             throw PatchPackageError.applyFailed
         }
@@ -972,7 +1058,8 @@ enum PatchTransaction {
         let staging = target.deletingLastPathComponent()
             .appendingPathComponent(".3106-restore-\(UUID().uuidString)")
         defer { try? fileManager.removeItem(at: staging) }
-        try fileManager.copyItem(at: source, to: staging)
+        // APFS clone: restoring a multi-hundred-MB backup is near-instant.
+        _ = try PatchFileClone.cloneOrCopy(from: source, to: staging)
         if preservingExistingAttributes,
            let current = try? fileManager.attributesOfItem(atPath: target.path) {
             var attributes: [FileAttributeKey: Any] = [:]
@@ -986,11 +1073,36 @@ enum PatchTransaction {
                 try fileManager.setAttributes(attributes, ofItemAtPath: staging.path)
             }
         }
-        let handle = try FileHandle(forWritingTo: staging)
-        try handle.synchronize()
-        try handle.close()
         guard rename(staging.path, target.path) == 0 else {
             throw PatchPackageError.restoreFailed
+        }
+    }
+
+    private static func atomicClone(
+        _ source: URL,
+        to target: URL,
+        preservingExistingAttributes: Bool,
+        fileManager: FileManager
+    ) throws {
+        let staging = target.deletingLastPathComponent()
+            .appendingPathComponent(".3106-patch-\(UUID().uuidString)")
+        defer { try? fileManager.removeItem(at: staging) }
+        _ = try PatchFileClone.cloneOrCopy(from: source, to: staging)
+        if preservingExistingAttributes,
+           let current = try? fileManager.attributesOfItem(atPath: target.path) {
+            var attributes: [FileAttributeKey: Any] = [:]
+            if let permissions = current[.posixPermissions] {
+                attributes[.posixPermissions] = permissions
+            }
+            if let protection = current[.protectionKey] {
+                attributes[.protectionKey] = protection
+            }
+            if !attributes.isEmpty {
+                try fileManager.setAttributes(attributes, ofItemAtPath: staging.path)
+            }
+        }
+        guard rename(staging.path, target.path) == 0 else {
+            throw PatchPackageError.applyFailed
         }
     }
 
@@ -1009,16 +1121,145 @@ enum PatchTransaction {
     }
 
     private static func digestFile(_ url: URL) throws -> Data {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        while let chunk = try handle.read(upToCount: 1_024 * 1_024), !chunk.isEmpty {
-            hasher.update(data: chunk)
-        }
-        return Data(hasher.finalize())
+        try PatchFileDigestCache.digest(at: url)
     }
 
     private static func containerFingerprint(_ url: URL) -> Data {
         digest(Data(PatchPathValidator.canonicalFileURL(url).path.utf8))
+    }
+}
+
+// MARK: - Fast file identity helpers shared by patch apply/restore
+
+/// APFS copy-on-write clone with copy fallback. On Apple File System a clone
+/// is O(1) regardless of file size, which removes the full byte copy from
+/// patch apply (backup) and restore.
+enum PatchFileClone {
+    /// Returns true when the destination was created with clonefile(2).
+    @discardableResult
+    static func cloneOrCopy(from source: URL, to destination: URL) throws -> Bool {
+        let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: destination.path) {
+            try fileManager.removeItem(at: destination)
+        }
+        var cloned = false
+        source.withUnsafeFileSystemRepresentation { sourcePath in
+            destination.withUnsafeFileSystemRepresentation { destinationPath in
+                guard let sourcePath, let destinationPath else { return }
+                cloned = clonefile(sourcePath, destinationPath, 0) == 0
+            }
+        }
+        if !cloned {
+            try fileManager.copyItem(at: source, to: destination)
+        }
+        return cloned
+    }
+}
+
+/// In-memory SHA-256 cache keyed by (path, dev, inode, size, mtime).
+/// A file whose identity metadata did not change is never hashed twice;
+/// any write updates mtime/size/inode and therefore invalidates the entry.
+enum PatchFileDigestCache {
+    struct StatInfo {
+        let size: Int64
+        let mtimeSec: Int64
+        let mtimeNsec: Int64
+    }
+
+    private struct Key: Hashable {
+        let path: String
+        let device: UInt64
+        let inode: UInt64
+        let size: Int64
+        let mtimeSec: Int64
+        let mtimeNsec: Int64
+    }
+
+    private static let lock = NSLock()
+    private static var digests: [Key: Data] = [:]
+    private static var order: [Key] = []
+    private static let limit = 512
+
+    static func statInfo(_ url: URL) -> StatInfo? {
+        let path = url.standardizedFileURL.path
+        var info = stat()
+        guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+        return StatInfo(
+            size: Int64(info.st_size),
+            mtimeSec: Int64(info.st_mtimespec.tv_sec),
+            mtimeNsec: Int64(info.st_mtimespec.tv_nsec)
+        )
+    }
+
+    private static func key(for url: URL) -> Key? {
+        let path = url.standardizedFileURL.path
+        var info = stat()
+        guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+        return Key(
+            path: path,
+            device: UInt64(info.st_dev),
+            inode: UInt64(info.st_ino),
+            size: Int64(info.st_size),
+            mtimeSec: Int64(info.st_mtimespec.tv_sec),
+            mtimeNsec: Int64(info.st_mtimespec.tv_nsec)
+        )
+    }
+
+    static func digest(at url: URL) throws -> Data {
+        if let key = key(for: url) {
+            lock.lock()
+            let cached = digests[key]
+            lock.unlock()
+            if let cached { return cached }
+        }
+        let computed = try computeDigest(at: url)
+        storeDigest(computed, for: url)
+        return computed
+    }
+
+    static func storeDigest(_ digest: Data, for url: URL) {
+        guard let key = key(for: url) else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        if digests[key] == nil { order.append(key) }
+        digests[key] = digest
+        while order.count > limit {
+            let old = order.removeFirst()
+            digests.removeValue(forKey: old)
+        }
+    }
+
+    static func hex(_ digest: Data) -> String {
+        digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func hexString(_ digest: Data) -> String { hex(digest) }
+
+    static func hexDigest(at url: URL) throws -> String {
+        hex(try digest(at: url))
+    }
+
+    private static func computeDigest(at url: URL) throws -> Data {
+        // mmap + 4 MB slices avoids per-chunk read/copy overhead on large files.
+        if let mapped = try? Data(contentsOf: url, options: .mappedIfSafe) {
+            var hasher = SHA256()
+            let chunkSize = 4 * 1024 * 1024
+            mapped.withUnsafeBytes { raw in
+                var offset = 0
+                while offset < raw.count {
+                    let end = min(offset + chunkSize, raw.count)
+                    hasher.update(bufferPointer: UnsafeRawBufferPointer(rebasing: raw[offset..<end]))
+                    offset = end
+                }
+            }
+            return Data(hasher.finalize())
+        }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try handle.read(upToCount: 4 * 1024 * 1024), !chunk.isEmpty {
+            hasher.update(data: chunk)
+        }
+        return Data(hasher.finalize())
     }
 }

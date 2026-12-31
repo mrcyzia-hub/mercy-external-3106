@@ -680,7 +680,6 @@ private struct PanelPatchRow: View {
                 isWorking = false
                 statusText = nil
                 refreshState()
-                store.reload()
                 NotificationCenter.default.post(name: .patchActivationDidChange, object: nil)
             } catch let error as PatchPackageError {
                 finishFailure(errorKey(for: error), errorArgument(for: error))
@@ -703,7 +702,6 @@ private struct PanelPatchRow: View {
                 isWorking = false
                 statusText = nil
                 refreshState()
-                store.reload()
                 NotificationCenter.default.post(name: .patchActivationDidChange, object: nil)
             } catch let error as PatchPackageError {
                 finishFailure(errorKey(for: error), errorArgument(for: error))
@@ -727,17 +725,9 @@ private struct PanelPatchRow: View {
         statusText = "RESTORING…"
         Task { @MainActor in
             do {
-                let inspection = try await Task.detached(priority: .userInitiated) {
-                    try DevicePatchService.inspectRestore(receipt: activeReceipt)
-                }.value
-                if !allowChangedTargets && !inspection.changedTargets.isEmpty {
-                    isWorking = false
-                    statusText = nil
-                    refreshState()
-                    restoreChangedPaths = inspection.changedTargets.map(\.displayPath)
-                    showChangedRestoreConfirmation = true
-                    return
-                }
+                // Single restore pass: if a target was modified externally the
+                // transaction throws .restoreTargetsChanged(paths) before
+                // touching anything (no separate inspect round-trip).
                 try await Task.detached(priority: .userInitiated) {
                     try DevicePatchService.restore(
                         receipt: activeReceipt,
@@ -747,12 +737,16 @@ private struct PanelPatchRow: View {
                 isWorking = false
                 statusText = nil
                 refreshState()
-                store.reload()
                 NotificationCenter.default.post(name: .patchActivationDidChange, object: nil)
             } catch let error as PatchPackageError {
                 isWorking = false
                 statusText = nil
                 refreshState()
+                if case .restoreTargetsChanged(let paths) = error, !allowChangedTargets {
+                    restoreChangedPaths = paths
+                    showChangedRestoreConfirmation = true
+                    return
+                }
                 actionAlert = PatchStoreAlert(
                     titleKey: "common.failed",
                     messageKey: errorKey(for: error),
@@ -1367,28 +1361,24 @@ private struct PatchProjectDetailView: View {
         isWorking = true
         Task.detached(priority: .userInitiated) {
             do {
-                let inspection = try DevicePatchService.inspectRestore(receipt: activeReceipt)
-                if inspection.changedTargets.isEmpty {
-                    try DevicePatchService.restore(receipt: activeReceipt)
-                    await MainActor.run {
-                        receipt = DevicePatchService.latestReceipt(projectID: projectID)
-                        isWorking = false
-                        NotificationCenter.default.post(name: .patchActivationDidChange, object: nil)
-                        actionAlert = PatchStoreAlert(
-                            titleKey: "common.done",
-                            messageKey: "patch.restored_message"
-                        )
-                    }
-                } else {
-                    await MainActor.run {
-                        isWorking = false
-                        restoreChangedPaths = inspection.changedTargets.map(\.displayPath)
-                        showChangedRestoreConfirmation = true
-                    }
+                try DevicePatchService.restore(receipt: activeReceipt)
+                await MainActor.run {
+                    receipt = DevicePatchService.latestReceipt(projectID: projectID)
+                    isWorking = false
+                    NotificationCenter.default.post(name: .patchActivationDidChange, object: nil)
+                    actionAlert = PatchStoreAlert(
+                        titleKey: "common.done",
+                        messageKey: "patch.restored_message"
+                    )
                 }
             } catch let error as PatchPackageError {
                 await MainActor.run {
                     isWorking = false
+                    if case .restoreTargetsChanged(let paths) = error {
+                        restoreChangedPaths = paths
+                        showChangedRestoreConfirmation = true
+                        return
+                    }
                     actionAlert = PatchStoreAlert(
                         titleKey: "common.failed",
                         messageKey: privateErrorKey(for: error),

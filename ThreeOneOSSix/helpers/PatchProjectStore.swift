@@ -49,6 +49,14 @@ final class PatchProjectStore: ObservableObject {
         items = PatchProjectLibrary.load()
     }
 
+    /// Reloads the library without blocking the main thread.
+    func reloadOnBackground() async {
+        let loaded = await Task.detached(priority: .userInitiated) {
+            PatchProjectLibrary.load()
+        }.value
+        items = loaded
+    }
+
     private func finishInitialLoad(_ loadedItems: [PatchLibraryItem]) {
         items = loadedItems
         isBusy = false

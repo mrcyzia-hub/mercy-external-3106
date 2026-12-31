@@ -197,7 +197,7 @@ final class RemotePatchService: ObservableObject {
             return summary.packageID
         }.value
         setLocalProjectID(installedID, for: patch)
-        store.reload()
+        await store.reloadOnBackground()
         guard let item = store.items.first(where: { $0.id == installedID }) else {
             throw PatchPackageError.invalidProject
         }

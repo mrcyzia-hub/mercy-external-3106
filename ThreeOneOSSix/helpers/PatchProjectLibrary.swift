@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 struct PatchLibraryItem: Identifiable {
@@ -60,6 +61,54 @@ enum PatchProjectLibrary {
         return root
     }
 
+    private struct PackageStatKey: Hashable {
+        let path: String
+        let size: Int64
+        let mtimeSec: Int64
+        let mtimeNsec: Int64
+    }
+
+    private struct DecodedCacheEntry {
+        let summary: PatchPackageSummary
+        let decoded: DecodedPatchPackage?
+    }
+
+    private static let decodeCacheLock = NSLock()
+    private static var decodeCache: [PackageStatKey: DecodedCacheEntry] = [:]
+    private static var decodeCacheOrder: [PackageStatKey] = []
+    private static let decodeCacheLimit = 8
+
+    private static func packageStatKey(for url: URL) -> PackageStatKey? {
+        let path = url.standardizedFileURL.path
+        var info = stat()
+        guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+        return PackageStatKey(
+            path: path,
+            size: Int64(info.st_size),
+            mtimeSec: Int64(info.st_mtimespec.tv_sec),
+            mtimeNsec: Int64(info.st_mtimespec.tv_nsec)
+        )
+    }
+
+    private static func cachedDecode(for url: URL) -> DecodedCacheEntry? {
+        guard let key = packageStatKey(for: url) else { return nil }
+        decodeCacheLock.lock()
+        defer { decodeCacheLock.unlock() }
+        return decodeCache[key]
+    }
+
+    private static func storeDecode(_ entry: DecodedCacheEntry, for url: URL) {
+        guard let key = packageStatKey(for: url) else { return }
+        decodeCacheLock.lock()
+        defer { decodeCacheLock.unlock() }
+        if decodeCache[key] == nil { decodeCacheOrder.append(key) }
+        decodeCache[key] = entry
+        while decodeCacheOrder.count > decodeCacheLimit {
+            let old = decodeCacheOrder.removeFirst()
+            decodeCache.removeValue(forKey: old)
+        }
+    }
+
     static func load(fileManager: FileManager = .default) -> [PatchLibraryItem] {
         guard let root = try? packageRootURL(fileManager: fileManager),
               let urls = try? fileManager.contentsOfDirectory(
@@ -71,15 +120,22 @@ enum PatchProjectLibrary {
         var byID: [UUID: PatchLibraryItem] = [:]
         for url in urls where (legacyPackageVersions + [currentPackageVersion]).contains(url.pathExtension.lowercased()) {
             do {
-                let data = try readPackage(at: url)
-                let summary = try PatchPackageCodec.inspect(data)
+                let summary: PatchPackageSummary
                 let decoded: DecodedPatchPackage?
-                if let contentKey = try PatchKeyStore.load(for: summary) {
-                    decoded = try PatchPackageCodec.decode(data, contentKey: contentKey)
-                } else if summary.isPasswordProtected {
-                    decoded = nil
+                if let cached = cachedDecode(for: url) {
+                    summary = cached.summary
+                    decoded = cached.decoded
                 } else {
-                    decoded = try PatchPackageCodec.decode(data, password: nil)
+                    let data = try readPackage(at: url)
+                    summary = try PatchPackageCodec.inspect(data)
+                    if let contentKey = try PatchKeyStore.load(for: summary) {
+                        decoded = try PatchPackageCodec.decode(data, contentKey: contentKey)
+                    } else if summary.isPasswordProtected {
+                        decoded = nil
+                    } else {
+                        decoded = try PatchPackageCodec.decode(data, password: nil)
+                    }
+                    storeDecode(DecodedCacheEntry(summary: summary, decoded: decoded), for: url)
                 }
                 let isAuthorCopy = isAuthorCopy(
                     packageID: summary.packageID,
@@ -323,6 +379,17 @@ enum PatchProjectLibrary {
             for: baseProject,
             fileManager: fileManager
         )
+        // Fast path: the workspace still has the exact files it was created
+        // from (same size + mtime per rule), so the stored package already
+        // matches. Skip snapshot + full AES re-encode + package rewrite; this
+        // is what makes ON/OFF instant for large patches.
+        if PatchWorkspaceService.syncStateMatches(
+            project: baseProject,
+            workspaceURL: workspace,
+            fileManager: fileManager
+        ) {
+            return baseProject
+        }
         let project = try PatchWorkspaceService.snapshot(
             baseProject: baseProject,
             workspaceURL: workspace,
@@ -339,6 +406,11 @@ enum PatchProjectLibrary {
             data: updated,
             projectName: project.name,
             existingURL: item.packageURL,
+            fileManager: fileManager
+        )
+        PatchWorkspaceService.writeSyncStateIfPossible(
+            for: project,
+            workspaceURL: workspace,
             fileManager: fileManager
         )
         return project

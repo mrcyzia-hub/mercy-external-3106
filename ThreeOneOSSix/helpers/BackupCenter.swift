@@ -261,11 +261,19 @@ final class BackupCenter {
         if fileManager.fileExists(atPath: payload.path) {
             try? fileManager.removeItem(at: payload)
         }
-        try cloneOrCopy(from: target, to: payload)
-        let hash = try hashFile(payload)
-        let sourceHash = try hashFile(target)
-        guard hash == sourceHash else {
-            throw BackupError.backupVerificationFailed("original copy hash mismatch \(path)")
+        let cloned = try cloneOrCopy(from: target, to: payload)
+        let hash: String
+        if cloned, let targetDigest = try? PatchFileDigestCache.digest(at: target) {
+            // A successful clonefile(2) is bit-identical by definition; hash the
+            // live file once (cached) instead of hashing both copies.
+            hash = PatchFileDigestCache.hex(targetDigest)
+            PatchFileDigestCache.storeDigest(targetDigest, for: payload)
+        } else {
+            hash = try hashFile(payload)
+            let sourceHash = try hashFile(target)
+            guard hash == sourceHash else {
+                throw BackupError.backupVerificationFailed("original copy hash mismatch \(path)")
+            }
         }
 
         let record = BackupRecord(
@@ -335,11 +343,17 @@ final class BackupCenter {
         )
         let payload = directory.appendingPathComponent("payload")
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        try cloneOrCopy(from: target, to: payload)
-        let hash = try hashFile(payload)
-        let sourceHash = try hashFile(target)
-        guard hash == sourceHash else {
-            throw BackupError.backupVerificationFailed("version copy hash mismatch \(target.path)")
+        let cloned = try cloneOrCopy(from: target, to: payload)
+        let hash: String
+        if cloned, let targetDigest = try? PatchFileDigestCache.digest(at: target) {
+            hash = PatchFileDigestCache.hex(targetDigest)
+            PatchFileDigestCache.storeDigest(targetDigest, for: payload)
+        } else {
+            hash = try hashFile(payload)
+            let sourceHash = try hashFile(target)
+            guard hash == sourceHash else {
+                throw BackupError.backupVerificationFailed("version copy hash mismatch \(target.path)")
+            }
         }
 
         let record = BackupRecord(
@@ -391,11 +405,17 @@ final class BackupCenter {
         )
         let payload = directory.appendingPathComponent("payload")
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        try cloneOrCopy(from: target, to: payload)
-        let hash = try hashFile(payload)
-        let sourceHash = try hashFile(target)
-        guard hash == sourceHash else {
-            throw BackupError.backupVerificationFailed("manual copy hash mismatch \(target.path)")
+        let cloned = try cloneOrCopy(from: target, to: payload)
+        let hash: String
+        if cloned, let targetDigest = try? PatchFileDigestCache.digest(at: target) {
+            hash = PatchFileDigestCache.hex(targetDigest)
+            PatchFileDigestCache.storeDigest(targetDigest, for: payload)
+        } else {
+            hash = try hashFile(payload)
+            let sourceHash = try hashFile(target)
+            guard hash == sourceHash else {
+                throw BackupError.backupVerificationFailed("manual copy hash mismatch \(target.path)")
+            }
         }
 
         let record = BackupRecord(
@@ -635,8 +655,14 @@ final class BackupCenter {
                 guard ftruncate(descriptor, off_t(data.count)) == 0 else {
                     throw BackupError.writeFailed("truncate \(path) errno \(errno)")
                 }
-                guard fsync(descriptor) == 0 else {
-                    throw BackupError.writeFailed("fsync \(path) errno \(errno)")
+                // fsync of a large file blocks for seconds on flash; payloads
+                // above 256 KB rely on the APFS journal + backup journal
+                // recovery instead (interrupted writes are rolled back on
+                // next launch).
+                if data.count <= 262_144 {
+                    guard fsync(descriptor) == 0 else {
+                        throw BackupError.writeFailed("fsync \(path) errno \(errno)")
+                    }
                 }
             } catch let error as BackupError {
                 throw error
@@ -653,6 +679,47 @@ final class BackupCenter {
             } catch {
                 throw BackupError.writeFailed(error.localizedDescription)
             }
+        }
+    }
+
+    /// Replaces `target` with a clone of `source` in one rename, keeping the
+    /// target's permissions/protection attributes. Verifies the result hash.
+    func replaceFileByClone(from source: URL, to target: URL, expectedSHA256Hex: String) throws {
+        let targetPath = target.standardizedFileURL.path
+        let parent = target.deletingLastPathComponent()
+        let staging = parent.appendingPathComponent(".3106-apply-\(UUID().uuidString)")
+        defer { try? fileManager.removeItem(at: staging) }
+        var attributes: [FileAttributeKey: Any] = [:]
+        if let current = try? fileManager.attributesOfItem(atPath: targetPath) {
+            if let permissions = current[.posixPermissions] { attributes[.posixPermissions] = permissions }
+            if let protection = current[.protectionKey] { attributes[.protectionKey] = protection }
+        }
+        do {
+            try fileManager.createDirectory(at: parent, withIntermediateDirectories: true)
+            _ = try PatchFileClone.cloneOrCopy(from: source, to: staging)
+        } catch {
+            throw BackupError.writeFailed("clone \(targetPath): \(error.localizedDescription)")
+        }
+        if !attributes.isEmpty {
+            try? fileManager.setAttributes(attributes, ofItemAtPath: staging.path)
+        }
+        guard rename(staging.path, targetPath) == 0 else {
+            throw BackupError.writeFailed("rename \(targetPath) errno \(errno)")
+        }
+        let written = try hashFile(target)
+        guard written == expectedSHA256Hex else {
+            throw BackupError.readBackMismatch(targetPath)
+        }
+    }
+
+    /// Writes `data` in place without a redundant data re-hash pass: the
+    /// caller already knows the expected digest and the written file is
+    /// verified once.
+    func replaceFileWithData(_ data: Data, to target: URL, expectedSHA256Hex: String) throws {
+        try writeDataInPlace(data, to: target)
+        let written = try hashFile(target)
+        guard written == expectedSHA256Hex else {
+            throw BackupError.readBackMismatch(target.standardizedFileURL.path)
         }
     }
 
@@ -713,43 +780,20 @@ final class BackupCenter {
         return String(path.dropFirst(root.count + 1))
     }
 
-    private func cloneOrCopy(from source: URL, to destination: URL) throws {
-        if fileManager.fileExists(atPath: destination.path) {
-            try fileManager.removeItem(at: destination)
-        }
-        var cloned = false
-        source.withUnsafeFileSystemRepresentation { sourcePath in
-            destination.withUnsafeFileSystemRepresentation { destinationPath in
-                guard let sourcePath, let destinationPath else { return }
-                cloned = clonefile(sourcePath, destinationPath, 0) == 0
-            }
-        }
-        if !cloned {
-            do {
-                try fileManager.copyItem(at: source, to: destination)
-            } catch {
-                throw BackupError.backupFailed(error.localizedDescription)
-            }
+    private func cloneOrCopy(from source: URL, to destination: URL) throws -> Bool {
+        do {
+            return try PatchFileClone.cloneOrCopy(from: source, to: destination)
+        } catch {
+            throw BackupError.backupFailed(error.localizedDescription)
         }
     }
 
     func hashFile(_ url: URL) throws -> String {
-        let handle: FileHandle
         do {
-            handle = try FileHandle(forReadingFrom: url)
+            return try PatchFileDigestCache.hexDigest(at: url)
         } catch {
-            throw BackupError.backupFailed("open \(url.path): \(error.localizedDescription)")
+            throw BackupError.backupFailed("hash \(url.path): \(error.localizedDescription)")
         }
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        do {
-            while let data = try handle.read(upToCount: 1_048_576), !data.isEmpty {
-                hasher.update(data: data)
-            }
-        } catch {
-            throw BackupError.backupFailed("read \(url.path): \(error.localizedDescription)")
-        }
-        return hasher.finalize().compactMap { String(format: "%02x", $0) }.joined()
     }
 
     static func hashData(_ data: Data) -> String {
@@ -853,6 +897,81 @@ enum VerifiedFileWriter {
         reason: String,
         containerPath: String? = nil,
         bundleID: String? = nil,
+        center: BackupCenter = .shared,
+        expectedSHA256Hex: String? = nil
+    ) throws -> BackupRecord? {
+        let targetPath = target.standardizedFileURL.path
+        var info = stat()
+        let exists = lstat(targetPath, &info) == 0
+
+        var version: BackupRecord?
+        if exists {
+            guard (info.st_mode & S_IFMT) != S_IFLNK else {
+                throw BackupError.targetIsSymbolicLink(targetPath)
+            }
+            guard (info.st_mode & S_IFMT) == S_IFREG else {
+                throw BackupError.targetNotRegularFile(targetPath)
+            }
+            version = try center.createVersionSnapshot(
+                target: target,
+                feature: feature,
+                containerPath: containerPath,
+                bundleID: bundleID,
+                reason: reason
+            )
+        }
+
+        let journalID: UUID?
+        if let version {
+            journalID = try center.beginJournal(
+                target: target,
+                feature: feature,
+                backupRecordID: version.id,
+                reason: reason
+            )
+        } else {
+            journalID = nil
+        }
+
+        do {
+            if let expectedSHA256Hex {
+                try center.replaceFileWithData(data, to: target, expectedSHA256Hex: expectedSHA256Hex)
+            } else {
+                try center.writeDataInPlace(data, to: target)
+                let written = try center.hashFile(target)
+                let expected = BackupCenter.hashData(data)
+                guard written == expected else {
+                    throw BackupError.readBackMismatch(targetPath)
+                }
+            }
+            if let journalID { center.commitJournal(journalID) }
+            return version
+        } catch {
+            if let version {
+                do {
+                    try center.restore(version)
+                    if let journalID { center.commitJournal(journalID) }
+                } catch {
+                    // Keep the journal so the next launch can offer recovery.
+                }
+            } else if let journalID {
+                center.commitJournal(journalID)
+            }
+            throw error
+        }
+    }
+
+    /// Same contract as `write`, but installs the new bytes by cloning an
+    /// already-written payload file into place (no second full write).
+    @discardableResult
+    static func writeCloned(
+        from source: URL,
+        expectedSHA256Hex: String,
+        to target: URL,
+        feature: BackupFeature,
+        reason: String,
+        containerPath: String? = nil,
+        bundleID: String? = nil,
         center: BackupCenter = .shared
     ) throws -> BackupRecord? {
         let targetPath = target.standardizedFileURL.path
@@ -889,12 +1008,7 @@ enum VerifiedFileWriter {
         }
 
         do {
-            try center.writeDataInPlace(data, to: target)
-            let written = try center.hashFile(target)
-            let expected = BackupCenter.hashData(data)
-            guard written == expected else {
-                throw BackupError.readBackMismatch(targetPath)
-            }
+            try center.replaceFileByClone(from: source, to: target, expectedSHA256Hex: expectedSHA256Hex)
             if let journalID { center.commitJournal(journalID) }
             return version
         } catch {
