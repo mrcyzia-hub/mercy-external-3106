@@ -266,7 +266,7 @@ struct KeyGateView: View {
                 }
                 .padding(.bottom, 30)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .compatScrollDismissesKeyboard()
         }
     }
 

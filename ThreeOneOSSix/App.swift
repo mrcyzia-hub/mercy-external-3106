@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 
+@available(iOS 16.0, *)
 struct ThreeOneOSSixApp: App {
     @StateObject private var appState = AppState()
     @StateObject private var patchDraftCoordinator = PatchDraftCoordinator()
@@ -176,6 +177,7 @@ struct ThreeOneOSSixApp: App {
     }
 }
 
+@available(iOS 16.0, *)
 class AppState: ObservableObject {
     @Published var exploitStatus: ExploitStatus = .notStarted
     @Published var unsupportedMessage: String?

@@ -6,6 +6,7 @@ import CoreGraphics
 /// cache images with a user photo rendered at each snapshot's dimensions.
 /// The app bundle is untouched; respring (or a launcher restart) refreshes
 /// what the launcher shows.
+@available(iOS 16.0, *)
 struct LaunchArtworkView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss
@@ -223,6 +224,7 @@ struct LaunchArtworkView: View {
 
 // MARK: - App picker (single pick)
 
+@available(iOS 16.0, *)
 struct LaunchArtworkAppPicker: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss

@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 /// Stored configuration packages (.3106cfg): export the picked app's
 /// Preferences as a shareable package, import packages picked from Files,
 /// and apply any stored set onto an arbitrary app (replace/merge).
+@available(iOS 16.0, *)
 struct MigrationConfigBackupView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var taskCenter: MigrationTaskCenter
@@ -167,6 +168,7 @@ struct MigrationConfigBackupView: View {
 // MARK: - Apply flow
 
 /// Second sheet stage for applying a stored set: pick target app + mode.
+@available(iOS 16.0, *)
 struct MigrationApplyConfigView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss
@@ -208,6 +210,7 @@ struct MigrationApplyConfigView: View {
 }
 
 /// Minimal app list used by the config-apply flow (reuses eligibleApps).
+@available(iOS 16.0, *)
 struct AppListForPick: View {
     @State private var apps: [InstalledApp] = []
     @State private var hasLoaded = false
@@ -246,6 +249,7 @@ struct AppListForPick: View {
 }
 
 /// Detail view for one stored set: manifest listing + delete.
+@available(iOS 16.0, *)
 struct MigrationConfigSetDetail: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var taskCenter: MigrationTaskCenter
@@ -296,6 +300,7 @@ struct MigrationConfigSetDetail: View {
 
 // MARK: - UIActivityViewController bridge (completion-driven cleanup)
 
+@available(iOS 16.0, *)
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
     var onDismiss: () -> Void

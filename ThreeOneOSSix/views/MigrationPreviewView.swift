@@ -3,6 +3,7 @@ import SwiftUI
 /// Pre-run summary: total bytes/files across mappings, the mapping list,
 /// and the two WCMigrate-style confirmations (apps quit + intent confirmed)
 /// before handing off to the risk screen.
+@available(iOS 16.0, *)
 struct MigrationPreviewView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss

@@ -1,11 +1,13 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+@available(iOS 16.0, *)
 private enum WallpaperPickerPolicy {
     static let packageType = UTType(filenameExtension: "tendies") ?? .data
     static let allowedContentTypes: [UTType] = [packageType, .data]
 }
 
+@available(iOS 16.0, *)
 struct WallpaperLabView: View {
     @Environment(\.appLanguage) private var language
     @State private var report: WallpaperAccessReport?
@@ -437,6 +439,7 @@ struct WallpaperLabView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct WallpaperPackageDetailView: View {
     @Environment(\.appLanguage) private var language
     let package: WallpaperStagedPackage
@@ -514,6 +517,7 @@ private struct WallpaperPackageDetailView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct InstalledWallpaperPackageDetailView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss
@@ -662,6 +666,7 @@ struct InstalledWallpaperPackageDetailView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct InstalledWallpaperAlert: Identifiable {
     let id = UUID()
     let kind: Kind
@@ -673,6 +678,7 @@ private struct InstalledWallpaperAlert: Identifiable {
     }
 }
 
+@available(iOS 16.0, *)
 struct WallpaperResetSettingsView: View {
     @Environment(\.appLanguage) private var language
     @State private var report: WallpaperAccessReport?
@@ -866,6 +872,7 @@ struct WallpaperResetSettingsView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct WallpaperResetAlert: Identifiable {
     let id = UUID()
     let kind: Kind
@@ -877,6 +884,7 @@ private struct WallpaperResetAlert: Identifiable {
     }
 }
 
+@available(iOS 16.0, *)
 private struct WallpaperLabAlert: Identifiable {
     let id = UUID()
     let kind: Kind

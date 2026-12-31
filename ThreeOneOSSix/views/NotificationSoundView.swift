@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// replace with an automatic backup, and restore from the replace record.
 /// Not-listed apps are added through manual path entry — no pairing or
 /// capture tunnel.
+@available(iOS 16.0, *)
 struct NotificationSoundView: View {
     @Environment(\.appLanguage) private var language
     @State private var targets: [NotificationSoundService.SoundTarget] = []
@@ -307,6 +308,7 @@ struct NotificationSoundView: View {
     }
 }
 
+@available(iOS 16.0, *)
 enum NotificationSoundAlert: Identifiable {
     case message(String)
 

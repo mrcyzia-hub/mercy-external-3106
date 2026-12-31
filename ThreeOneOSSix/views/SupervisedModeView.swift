@@ -4,6 +4,7 @@ import SwiftUI
 /// it behind the full-screen risk confirmation. The MDM warning is explicit
 /// because flipping supervision on an MDM-managed device breaks the
 /// management relationship.
+@available(iOS 16.0, *)
 struct SupervisedModeView: View {
     @Environment(\.appLanguage) private var language
     @State private var isSupervised: Bool?
@@ -226,6 +227,7 @@ struct SupervisedModeView: View {
     }
 }
 
+@available(iOS 16.0, *)
 enum SupervisedAlert: Identifiable {
     case message(String)
 

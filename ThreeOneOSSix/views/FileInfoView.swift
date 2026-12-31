@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+@available(iOS 16.0, *)
 struct FileInfoView: View {
     @Environment(\.appLanguage) private var language
     let path: String
@@ -280,6 +281,7 @@ struct FileInfoView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private enum PermissionEditError: Error, LocalizedError {
     case missing
     case symbolicLink

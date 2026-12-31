@@ -5,6 +5,7 @@ import UIKit
 /// screen keep-awake while visible, background-task extension whose
 /// expiration cancels into a clean interrupt, and the "don't leave this
 /// page" warning.
+@available(iOS 16.0, *)
 struct MigrationProgressView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss

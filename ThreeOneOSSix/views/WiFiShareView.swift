@@ -5,6 +5,7 @@ import SwiftUI
 /// The PIN is shown as text rather than masked — it is a one-session LAN code
 /// the user has to type into a browser on another machine, and hiding it would
 /// make the feature unusable while protecting nothing.
+@available(iOS 16.0, *)
 struct WiFiShareView: View {
     @Environment(\.appLanguage) private var language
     @StateObject private var server = WiFiShareServer()

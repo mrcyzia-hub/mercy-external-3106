@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 /// Shared model for long scans: progress, ETA, hide/stop and background time.
+@available(iOS 16.0, *)
 final class ScanCoordinator: ObservableObject {
     @Published var isPresented = false
     @Published var isRunning = false
@@ -90,6 +91,7 @@ final class ScanCoordinator: ObservableObject {
     }
 }
 
+@available(iOS 16.0, *)
 struct ScanProgressSheet: View {
     @EnvironmentObject private var scan: ScanCoordinator
     @Environment(\.appLanguage) private var language
@@ -143,6 +145,7 @@ struct ScanProgressSheet: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct ScanRunningBanner: View {
     @EnvironmentObject private var scan: ScanCoordinator
     @Environment(\.appLanguage) private var language

@@ -1,11 +1,13 @@
 import SwiftUI
 import CoreFoundation
 
+@available(iOS 16.0, *)
 enum PlistStep: Hashable {
     case key(String)
     case index(Int)
 }
 
+@available(iOS 16.0, *)
 struct PlistEntry: Identifiable {
     let id: String
     let step: PlistStep
@@ -15,6 +17,7 @@ struct PlistEntry: Identifiable {
     let isContainer: Bool
 }
 
+@available(iOS 16.0, *)
 final class PlistDocument {
     let root: NSMutableDictionary
     let format: PropertyListSerialization.PropertyListFormat
@@ -193,6 +196,7 @@ final class PlistDocument {
     }
 }
 
+@available(iOS 16.0, *)
 enum PlistEditorError: Error, LocalizedError {
     case rootNotDictionary
     case invalidPath
@@ -219,6 +223,7 @@ enum PlistEditorError: Error, LocalizedError {
     }
 }
 
+@available(iOS 16.0, *)
 struct PlistEditorView: View {
     @Environment(\.appLanguage) private var language
     let path: String
@@ -347,6 +352,7 @@ struct PlistEditorView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct PlistContainerView: View {
     @Environment(\.appLanguage) private var language
     let document: PlistDocument
@@ -499,6 +505,7 @@ struct PlistContainerView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct PlistValueEditor: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss

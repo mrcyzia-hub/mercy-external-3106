@@ -4,6 +4,7 @@ import SwiftUI
 /// workspace archives and one-tap restore, with a unified activity timeline
 /// (WQManager History parity). Snapshot-level flows live in
 /// BackupCenterView; save archives in AppSaveBackupView.
+@available(iOS 16.0, *)
 struct BackupTabView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var taskCenter: MigrationTaskCenter
@@ -329,6 +330,7 @@ struct BackupTabView: View {
     }
 }
 
+@available(iOS 16.0, *)
 enum BackupTabAlert: Identifiable {
     case message(String)
 

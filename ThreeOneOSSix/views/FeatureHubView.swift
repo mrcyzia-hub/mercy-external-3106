@@ -4,6 +4,7 @@ import SwiftUI
 /// Everything that used to occupy its own tab bar slot (market, sources,
 /// installed patches) is reachable from here, keeping the bottom bar at five
 /// fixed destinations.
+@available(iOS 16.0, *)
 struct FeatureHubView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

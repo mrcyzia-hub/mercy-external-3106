@@ -4,6 +4,7 @@ import SwiftUI
 /// field with the 256-character cap, apply/clear through the shared risk
 /// confirmation. Card sits in the device section of the feature hub, right
 /// after Supervised Mode (same SystemGroup family, same verified pipeline).
+@available(iOS 16.0, *)
 struct SystemSettingsView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss

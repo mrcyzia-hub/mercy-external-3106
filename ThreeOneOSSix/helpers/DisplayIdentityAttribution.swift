@@ -8,6 +8,7 @@ import SwiftUI
 
 import UIKit
 
+@available(iOS 16.0, *)
 private struct WindowLongPressView: UIViewRepresentable {
     var enabled: Bool
     @Binding var isPresented: Bool
@@ -96,6 +97,7 @@ private struct WindowLongPressView: UIViewRepresentable {
     }
 }
 
+@available(iOS 16.0, *)
 private struct DisplayIdentityAttributionModifier: ViewModifier {
     @Binding var isPresented: Bool
     var enabled: Bool
@@ -105,12 +107,14 @@ private struct DisplayIdentityAttributionModifier: ViewModifier {
     }
 }
 
+@available(iOS 16.0, *)
 extension View {
     func displayIdentityAttribution(isPresented: Binding<Bool>, enabled: Bool) -> some View {
         modifier(DisplayIdentityAttributionModifier(isPresented: isPresented, enabled: enabled))
     }
 }
 
+@available(iOS 16.0, *)
 struct DisplayAttributionSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appLanguage) private var language

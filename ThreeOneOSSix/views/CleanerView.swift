@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct CleanerView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -905,6 +906,7 @@ struct CleanerView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct CleanerAppRecord: Identifiable {
     let app: InstalledApp
     let usage: LimitedCleanerUsage
@@ -915,6 +917,7 @@ private struct CleanerAppRecord: Identifiable {
     }
 }
 
+@available(iOS 16.0, *)
 private enum CleanerAlert: Identifiable {
     case confirmation
     case result(message: String)

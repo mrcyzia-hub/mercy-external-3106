@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 
+@available(iOS 16.0, *)
 struct RepositorySourcesView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var store: PackageRepositoryStore
@@ -136,6 +137,7 @@ struct RepositorySourcesView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct RepositorySourceRow: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var store: PackageRepositoryStore
@@ -162,6 +164,7 @@ private struct RepositorySourceRow: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct RepositorySourceStatus: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var store: PackageRepositoryStore
@@ -196,6 +199,7 @@ private struct RepositorySourceStatus: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct RepositorySourceDetailView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var store: PackageRepositoryStore
@@ -364,6 +368,7 @@ private struct RepositorySourceDetailView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct RepositoryTagRow: View {
     @Environment(\.appLanguage) private var language
     let name: String
@@ -392,6 +397,7 @@ private struct RepositoryTagRow: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct RepositoryTagPackagesView: View {
     let title: String
     let records: [RepositoryPackageRecord]

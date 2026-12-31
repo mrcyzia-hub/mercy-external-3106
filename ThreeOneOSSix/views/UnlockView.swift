@@ -11,6 +11,7 @@ import SwiftUI
 ///
 /// Everything the user needs is on this screen: what is about to run, its live
 /// log, and the backend and duration of the last attempt.
+@available(iOS 16.0, *)
 struct UnlockView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss

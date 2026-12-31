@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct RepositoryHomeView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -238,6 +239,7 @@ struct RepositoryHomeView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct RepositoryNewView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var store: PackageRepositoryStore
@@ -352,6 +354,7 @@ struct RepositoryNewView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct RepositorySearchView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var store: PackageRepositoryStore
@@ -466,6 +469,7 @@ struct RepositorySearchView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct RepositoryFeaturedCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject private var imageLoader = RepositoryImageLoader()
@@ -560,6 +564,7 @@ private struct RepositoryFeaturedCard: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct RepositoryCardButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -573,6 +578,7 @@ private struct RepositoryCardButtonStyle: ButtonStyle {
     }
 }
 
+@available(iOS 16.0, *)
 private struct RepositoryNewPackageRow: View {
     @Environment(\.appLanguage) private var language
     let record: RepositoryPackageRecord

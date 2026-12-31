@@ -4,6 +4,7 @@ import SwiftUI
 /// 02-00-ios27-grant-hardening, F-01/D-06): real-time probe, the recent
 /// grant ring, and a paste-ready export for remote attribution. Modeled
 /// after LogView's share/copy pattern.
+@available(iOS 16.0, *)
 struct SandboxDiagnosticsView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss

@@ -4,6 +4,7 @@ import SwiftUI
 /// verdict, lets the user pick verification depth, and resumes when ready.
 /// An exchange interrupted mid-swap requires the manual "already swapped?"
 /// acknowledgement before the resume button enables.
+@available(iOS 16.0, *)
 struct MigrationResumeView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss

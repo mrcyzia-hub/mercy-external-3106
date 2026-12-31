@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 /// 3. optional "back up the original first" checkbox, then replace
 /// 4. a persistent replace log with one-tap restore — survives relaunch.
 /// A manual path entry (Erosion's original flow) is kept under Advanced.
+@available(iOS 16.0, *)
 struct FileReplaceView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss
@@ -610,6 +611,7 @@ struct FileReplaceView: View {
 
 // MARK: - Supporting pieces
 
+@available(iOS 16.0, *)
 enum ReplaceAlert: Identifiable {
     case message(String)
 
@@ -622,6 +624,7 @@ enum ReplaceAlert: Identifiable {
 }
 
 /// Share-sheet wrapper reused from the replace/export flows.
+@available(iOS 16.0, *)
 struct ActivityShareSheet: UIViewControllerRepresentable {
     let items: [Any]
 
@@ -638,6 +641,7 @@ struct ActivityShareSheet: UIViewControllerRepresentable {
 
 /// Manual path entry (Erosion's original flow): advanced users type an
 /// absolute path instead of navigating containers.
+@available(iOS 16.0, *)
 private struct ManualPathSheet: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss
@@ -690,6 +694,7 @@ private struct ManualPathSheet: View {
 /// a file. Enumeration is per-level (contentsOfDirectory, not a recursive
 /// walk) so every level is instant on both the bad_query (iOS 26) and
 /// worse_query (iOS 26.7+/27) backends — the same grant entry serves both.
+@available(iOS 16.0, *)
 struct FileReplaceAppPicker: View {
     @Environment(\.appLanguage) private var language
     @State private var apps: [InstalledApp] = []
@@ -750,6 +755,7 @@ struct FileReplaceAppPicker: View {
 /// One level of the container: subdirectories (navigable) and files
 /// (selectable), directories first. Backed by contentsOfDirectory under a
 /// sandbox grant — works identically on both backends.
+@available(iOS 16.0, *)
 struct FileReplaceDirectoryBrowser: View {
     @Environment(\.appLanguage) private var language
 
@@ -913,6 +919,7 @@ struct FileReplaceDirectoryBrowser: View {
 }
 
 /// Names a saved replace recipe (app + path + backup flag).
+@available(iOS 16.0, *)
 struct SavePresetSheet: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss

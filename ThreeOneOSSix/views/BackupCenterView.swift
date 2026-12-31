@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct BackupCenterView: View {
     @Environment(\.appLanguage) private var language
 
@@ -332,6 +333,7 @@ struct BackupCenterView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct BackupDetailView: View {
     @Environment(\.appLanguage) private var language
     let record: BackupRecord

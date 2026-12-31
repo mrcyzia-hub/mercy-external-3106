@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 
+@available(iOS 16.0, *)
 struct LegacyRepositoryExploreView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var repositoryStore: PackageRepositoryStore
@@ -179,6 +180,7 @@ struct LegacyRepositoryExploreView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct LegacyRepositorySourcesView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var store: PackageRepositoryStore
@@ -332,6 +334,7 @@ struct LegacyRepositorySourcesView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct RepositoryPackageDetailView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -779,6 +782,7 @@ struct RepositoryPackageDetailView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct RepositoryPackageRow: View {
     @Environment(\.appLanguage) private var language
     let record: RepositoryPackageRecord
@@ -808,6 +812,7 @@ struct RepositoryPackageRow: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct RepositoryPackageIcon: View {
     @StateObject private var imageLoader = RepositoryImageLoader()
     let package: RepositoryPackage
@@ -840,6 +845,7 @@ struct RepositoryPackageIcon: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct RepositoryRemoteImage: View {
     @StateObject private var imageLoader = RepositoryImageLoader()
     let url: URL
@@ -879,6 +885,7 @@ struct RepositoryRemoteImage: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct RepositoryScreenshotPreview: View {
     @StateObject private var imageLoader = RepositoryImageLoader()
     let url: URL
@@ -932,6 +939,7 @@ private struct RepositoryScreenshotPreview: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct RepositorySourceIcon: View {
     @StateObject private var imageLoader = RepositoryImageLoader()
     let repository: PackageRepository?
@@ -964,6 +972,7 @@ struct RepositorySourceIcon: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct AddRepositorySourceView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appLanguage) private var language
@@ -1017,6 +1026,7 @@ struct AddRepositorySourceView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct AppUtilityToolbar: ToolbarContent {
     let language: AppLanguage
     let onOpenSettings: () -> Void
@@ -1045,6 +1055,7 @@ struct AppUtilityToolbar: ToolbarContent {
     }
 }
 
+@available(iOS 16.0, *)
 private enum BuiltInTool: String, Identifiable {
     case cleaner
     case wallpaper
@@ -1052,6 +1063,7 @@ private enum BuiltInTool: String, Identifiable {
     var id: String { rawValue }
 }
 
+@available(iOS 16.0, *)
 private enum StorePresentationAlert: Identifiable {
     case patch(PatchStoreAlert)
     case repository(RepositoryStoreAlert)
@@ -1066,6 +1078,7 @@ private enum StorePresentationAlert: Identifiable {
     }
 }
 
+@available(iOS 16.0, *)
 private struct RepositoryStorePresentationModifier: ViewModifier {
     @Environment(\.appLanguage) private var language
     @ObservedObject var store: PackageRepositoryStore
@@ -1113,6 +1126,7 @@ private struct RepositoryStorePresentationModifier: ViewModifier {
     }
 }
 
+@available(iOS 16.0, *)
 extension View {
     func repositoryStorePresentation(
         _ store: PackageRepositoryStore,

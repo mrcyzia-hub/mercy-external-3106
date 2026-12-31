@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 /// The migration hub: pick source + target app, select folders/files, choose
 /// a transfer mode, confirm, run. Pending interrupted tasks surface as a
 /// banner; stored config sets link to their own manager.
+@available(iOS 16.0, *)
 struct MigrationView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var taskCenter: MigrationTaskCenter
@@ -133,6 +134,7 @@ struct MigrationView: View {
 }
 
 /// Sheet model for the in-progress flow.
+@available(iOS 16.0, *)
 struct MigrationFlow: Identifiable {
     let id = UUID()
     let source: InstalledApp
@@ -143,6 +145,7 @@ struct MigrationFlow: Identifiable {
 
 /// Two-step picker: pick source, then target. WeChat-family apps sort first
 /// with a label; no business paths are hardcoded anywhere.
+@available(iOS 16.0, *)
 struct MigrationAppPicker: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss
@@ -307,6 +310,7 @@ struct MigrationAppPicker: View {
 /// Browse the SOURCE container and check items to migrate; each checked item
 /// becomes a mapping. Directory navigation mirrors FileReplaceDirectoryBrowser
 /// (per-level grant) — execution grants are task-scoped instead.
+@available(iOS 16.0, *)
 struct MigrationDirectorySelectView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss
@@ -531,6 +535,7 @@ struct MigrationDirectorySelectView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct MigrationBrowseEntry: Identifiable {
     let name: String
     let path: String
@@ -540,6 +545,7 @@ struct MigrationBrowseEntry: Identifiable {
 
 // MARK: - Provisioning profile checker (W5b)
 
+@available(iOS 16.0, *)
 enum ProvisioningProfileChecker {
     /// Days until the embedded provisioning profile expires, or nil when the
     /// profile is missing/unparseable. Plist payload is CMS-wrapped; the

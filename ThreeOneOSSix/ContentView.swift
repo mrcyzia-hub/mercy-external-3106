@@ -3,6 +3,7 @@ import UIKit
 import AVFoundation
 import CryptoKit
 
+@available(iOS 16.0, *)
 private enum SuperBuildStartupPolicy {
     static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
         guard minor >= 0, patch >= 0 else { return false }
@@ -24,6 +25,7 @@ private enum SuperBuildStartupPolicy {
     }
 }
 
+@available(iOS 16.0, *)
 struct ContentView: View {
     @AppStorage("robo.activated") private var activated = false
     @AppStorage("robo.licenseKey") private var licenseKey = ""
@@ -168,6 +170,7 @@ struct ContentView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct UnsupportedStartupVersionView: View {
     var body: some View {
         ZStack {
@@ -212,6 +215,7 @@ private struct UnsupportedStartupVersionView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct LicenseVerificationGateView: View {
     var body: some View {
         ZStack {
@@ -240,6 +244,7 @@ private struct LicenseVerificationGateView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct StartupUpdateGateView: View {
     let update: RoboAPI.StartupUpdate?
     let isChecking: Bool
@@ -322,6 +327,7 @@ private struct StartupUpdateGateView: View {
 
 // MARK: - Theme
 
+@available(iOS 16.0, *)
 struct RoboBackground: View {
     var body: some View {
         GeometryReader { proxy in
@@ -333,6 +339,7 @@ struct RoboBackground: View {
     }
 }
 
+@available(iOS 16.0, *)
 enum RoboTheme {
     enum Theme: String, CaseIterable, Identifiable {
         case red, blue, gold, orange, green
@@ -378,6 +385,7 @@ enum RoboTheme {
 }
 
 @MainActor
+@available(iOS 16.0, *)
 private final class RoboBannerPlayer: ObservableObject {
     let player = AVPlayer()
     private var currentTheme: RoboTheme.Theme?
@@ -444,6 +452,7 @@ private final class RoboBannerPlayer: ObservableObject {
     }
 }
 
+@available(iOS 16.0, *)
 private struct BannerVideoView: View {
     @EnvironmentObject private var bannerPlayer: RoboBannerPlayer
 
@@ -457,6 +466,7 @@ private struct BannerVideoView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct PlayerLayerView: UIViewRepresentable {
     let player: AVPlayer
 
@@ -471,6 +481,7 @@ private struct PlayerLayerView: UIViewRepresentable {
     }
 }
 
+@available(iOS 16.0, *)
 private final class PlayerLayerContainer: UIView {
     override static var layerClass: AnyClass { AVPlayerLayer.self }
 
@@ -487,6 +498,7 @@ private final class PlayerLayerContainer: UIView {
     }
 }
 
+@available(iOS 16.0, *)
 private struct StarField: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -525,6 +537,7 @@ private struct StarField: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct TransparentBanner<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
@@ -543,6 +556,7 @@ private struct TransparentBanner<Content: View>: View {
 
 // MARK: - Functions
 
+@available(iOS 16.0, *)
 private struct FunctionsView: View {
     var body: some View {
         NavigationStack {
@@ -591,6 +605,7 @@ private struct FunctionsView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct OnlineAppSelectionCard: View {
     let title: String
     let subtitle: String
@@ -635,6 +650,7 @@ private struct OnlineAppSelectionCard: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct OnlineAppDetailView: View {
     let appName: String
     let category: String
@@ -738,6 +754,7 @@ private struct OnlineAppDetailView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct OnlinePatchDetailView: View {
     let package: RoboOnlinePackage
 
@@ -1103,6 +1120,7 @@ private struct OnlinePatchDetailView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct AppIconView: View {
     let bundleID: String
 
@@ -1120,6 +1138,7 @@ private struct AppIconView: View {
 
 // MARK: - Account
 
+@available(iOS 16.0, *)
 private struct AccountView: View {
     let maskedKey: String
     let expiresAtString: String
@@ -1335,6 +1354,7 @@ private struct AccountView: View {
 
 // MARK: - Logs
 
+@available(iOS 16.0, *)
 private struct LogsBackgroundView: View {
     var body: some View {
         ZStack {
@@ -1353,6 +1373,7 @@ private struct LogsBackgroundView: View {
 
 // MARK: - Startup Update
 
+@available(iOS 16.0, *)
 private struct StartupUpdateView: View {
     @Binding var isChecking: Bool
     let update: RoboAPI.StartupUpdate?
@@ -1461,6 +1482,7 @@ private struct StartupUpdateView: View {
 
 // MARK: - Activation
 
+@available(iOS 16.0, *)
 private struct KeyActivationView: View {
     let onActivated: () -> Void
     @State private var key = ""
@@ -1634,6 +1656,7 @@ private struct KeyActivationView: View {
 
 // MARK: - API
 
+@available(iOS 16.0, *)
 private enum RoboAPI {    static let baseURL = URL(string: "https://shafaydashexternal.lovable.app")!
     static let productHeaderValue = "ROBO"
 
@@ -2149,6 +2172,7 @@ private enum RoboAPI {    static let baseURL = URL(string: "https://shafaydashex
     }
 }
 
+@available(iOS 16.0, *)
 private struct RoboOnlinePackage: Identifiable, Hashable {
     let id: String
     let appName: String
@@ -2179,6 +2203,7 @@ private struct RoboOnlinePackage: Identifiable, Hashable {
 
 
 @MainActor
+@available(iOS 16.0, *)
 private final class RoboOnlineContentStore: ObservableObject {
     @Published private(set) var packages: [RoboOnlinePackage] = []
     @Published private(set) var isLoading = false
@@ -2296,6 +2321,7 @@ private final class RoboOnlineContentStore: ObservableObject {
     }
 }
 
+@available(iOS 16.0, *)
 private enum RoboAPIError: LocalizedError {
     case invalidResponse
     case invalidChallenge
@@ -2313,6 +2339,7 @@ private enum RoboAPIError: LocalizedError {
     }
 }
 
+@available(iOS 16.0, *)
 private struct RoboBottomBarButton: View {
     let title: String
     let systemImage: String
@@ -2336,6 +2363,7 @@ private struct RoboBottomBarButton: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct RoboAppIconResourceView: View {
     let resourceName: String
 

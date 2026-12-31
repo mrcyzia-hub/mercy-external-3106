@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// edit and remove CacheExtra entries across all eight plist types, with
 /// plist import/export. Type handling is exact (GestaltValueKind), so a
 /// Boolean stays a Boolean and a camera-zoom Real stays a Real on save.
+@available(iOS 16.0, *)
 struct GestaltFieldEditorView: View {
     @Environment(\.appLanguage) private var language
     @State private var entries: [GestaltFieldEntry] = []
@@ -367,18 +368,21 @@ struct GestaltFieldEditorView: View {
 
 // MARK: - Supporting types
 
+@available(iOS 16.0, *)
 private struct ImportSummary {
     let overwritten: Int
     let skipped: Int
     let preserved: Int
 }
 
+@available(iOS 16.0, *)
 private enum GestaltFieldImportError: LocalizedError {
     case layoutMismatch
 
     var errorDescription: String? { "gestalt.error.layout_mismatch" }
 }
 
+@available(iOS 16.0, *)
 struct GestaltFieldEntry: Identifiable {
     let key: String
     let kind: GestaltValueKind
@@ -395,6 +399,7 @@ struct GestaltFieldEntry: Identifiable {
     }
 }
 
+@available(iOS 16.0, *)
 enum FieldEditorAlert: Identifiable {
     case message(String)
 
@@ -408,6 +413,7 @@ enum FieldEditorAlert: Identifiable {
 
 /// Edit sheet: key + kind + value text. For an existing entry the kind is
 /// detected and shown; changing it re-parses the text as the new kind.
+@available(iOS 16.0, *)
 struct GestaltFieldEditSheet: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss

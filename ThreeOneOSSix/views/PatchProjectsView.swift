@@ -103,7 +103,7 @@ struct PatchProjectsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        CompatNavigationStack {
             ZStack {
                 AppBackground()
 
@@ -130,12 +130,12 @@ struct PatchProjectsView: View {
                     .padding(.bottom, 18)
                 }
                 .refreshable { await remote.refresh() }
-                .scrollDismissesKeyboard(.interactively)
+                .compatScrollDismissesKeyboard()
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { tabBar }
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar(.hidden, for: .navigationBar)
+            .compatHideNavigationBar()
             .task {
                 await remote.refresh()
                 // Live sync: poll the backend so dashboard changes appear automatically.
@@ -850,7 +850,7 @@ struct PatchUnlockView: View {
     @State private var password = ""
 
     var body: some View {
-        NavigationStack {
+        CompatNavigationStack {
             Form {
                 Section {
                     SecureField(language.text("patch.password"), text: $password)
@@ -1068,10 +1068,10 @@ private struct PatchProjectDetailView: View {
                                         .foregroundStyle(AppTheme.accent)
                                 }
                             }
-                            LabeledContent(language.text("patch.files")) {
+                            CompatLabeledContent(language.text("patch.files")) {
                                 Text("\(project.rules.count)")
                             }
-                            LabeledContent(language.text("patch.folders")) {
+                            CompatLabeledContent(language.text("patch.folders")) {
                                 Text("\(project.directories.count)")
                             }
                             if let workspaceURL = item.workspaceURL {
@@ -1133,11 +1133,11 @@ private struct PatchProjectDetailView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
+            .compatScrollContentBackgroundHidden()
         }
         .navigationTitle(item?.project?.name ?? language.text("patch.title"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .compatToolbarBackgroundHidden()
         .onAppear {
             receipt = DevicePatchService.latestReceipt(projectID: projectID)
         }

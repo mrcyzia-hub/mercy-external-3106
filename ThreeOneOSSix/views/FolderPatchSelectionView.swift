@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct FolderPatchSelectionView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss

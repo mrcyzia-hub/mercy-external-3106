@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct FilesTabSwitcherView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dismiss) private var dismiss
@@ -163,6 +164,7 @@ struct FilesTabSwitcherView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct FileFavoriteRow: View {
     let favorite: FileFavorite
 
@@ -191,6 +193,7 @@ struct FileFavoriteRow: View {
     }
 }
 
+@available(iOS 16.0, *)
 extension FileFavorite {
     var destination: FileBrowserDestination {
         let container = FileFavoriteContainerRoot.containerPath(for: path) ?? path

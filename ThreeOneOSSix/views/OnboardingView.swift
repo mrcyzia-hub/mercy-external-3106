@@ -15,6 +15,7 @@ import SwiftUI
 /// What remains is the state the user actually needs before touching the app:
 /// whether their device works, what the supported matrix is, and — only on the
 /// backends that need it — the signing requirement.
+@available(iOS 16.0, *)
 struct OnboardingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appLanguage) private var language

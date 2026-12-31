@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 
+@available(iOS 16.0, *)
 struct AppDataBrowserView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -738,6 +739,7 @@ struct AppDataBrowserView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private enum AppBrowserOverlayState: Equatable {
     case loading
     case empty
@@ -745,6 +747,7 @@ private enum AppBrowserOverlayState: Equatable {
     case none
 }
 
+@available(iOS 16.0, *)
 struct BrowserAppIcon: View {
     let app: InstalledApp
     @State private var resolvedIcon: UIImage?

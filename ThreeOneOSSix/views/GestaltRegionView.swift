@@ -5,6 +5,7 @@ import SwiftUI
 /// experimental mode for older devices behind the full-screen risk
 /// confirmation. All writes go through GestaltRegionService, which refuses
 /// unknown machines and missing region fields before touching the cache.
+@available(iOS 16.0, *)
 struct GestaltRegionView: View {
     @Environment(\.appLanguage) private var language
     @State private var snapshot: GestaltRegionService.RegionSnapshot?
@@ -371,6 +372,7 @@ struct GestaltRegionView: View {
     }
 }
 
+@available(iOS 16.0, *)
 enum RegionAlert: Identifiable {
     case message(String)
 

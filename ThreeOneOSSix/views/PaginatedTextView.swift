@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// (pasteboard marked local-only so long logs never sync to the Universal
 /// Clipboard), and plain-text ShareLink. Used by the log viewer and by
 /// migration diagnostic reports.
+@available(iOS 16.0, *)
 struct PaginatedTextView: View {
     let text: String
     var titleKey: String = "diagnostics.title"

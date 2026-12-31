@@ -3,6 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 import QuickLook
 
+@available(iOS 16.0, *)
 private enum FileViewerRequest: Identifiable {
     case sqlite(String)
     case hex(String, Bool)
@@ -19,6 +20,7 @@ private enum FileViewerRequest: Identifiable {
     }
 }
 
+@available(iOS 16.0, *)
 struct FileBrowserView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1599,6 +1601,7 @@ struct FileBrowserView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private enum FileBrowserOverlayState: Equatable {
     case loading
     case empty
@@ -1606,6 +1609,7 @@ private enum FileBrowserOverlayState: Equatable {
     case none
 }
 
+@available(iOS 16.0, *)
 struct FileDocumentPicker: UIViewControllerRepresentable {
     let allowedContentTypes: [UTType]
     let copiesSelectedDocument: Bool
@@ -1672,6 +1676,7 @@ struct FileDocumentPicker: UIViewControllerRepresentable {
     }
 }
 
+@available(iOS 16.0, *)
 private struct FileEntryRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let entry: FileEntry
@@ -1768,6 +1773,7 @@ private struct FileEntryRow: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct FileReplacementNotice: Identifiable {
     let id = UUID()
     let title: String
@@ -1778,6 +1784,7 @@ private struct FileReplacementNotice: Identifiable {
 /// attributed transfer-failure message when present; otherwise summarizes
 /// the most recent failed traversal grant. Red styling mirrors
 /// BackendNoticeBanner so failure surfaces read consistently.
+@available(iOS 16.0, *)
 private struct GrantDiagnosticsBanner: View {
     let message: String?
     let language: AppLanguage
@@ -1836,6 +1843,7 @@ private struct GrantDiagnosticsBanner: View {
     }
 }
 
+@available(iOS 16.0, *)
 private enum FileNamePromptAction {
     case createFile
     case createFolder
@@ -1843,23 +1851,27 @@ private enum FileNamePromptAction {
     case archive([FileEntry])
 }
 
+@available(iOS 16.0, *)
 private struct FileNamePrompt: Identifiable {
     let id = UUID()
     let action: FileNamePromptAction
 }
 
+@available(iOS 16.0, *)
 private struct FileImportConflict: Identifiable {
     let id = UUID()
     let sourceURL: URL
     let destinationURL: URL
 }
 
+@available(iOS 16.0, *)
 private struct FileTransferConflict: Identifiable {
     let id = UUID()
     let sourceURL: URL
     let destinationURL: URL
 }
 
+@available(iOS 16.0, *)
 private struct FileSelectionActionBar: View {
     let selectedCount: Int
     let language: AppLanguage
@@ -1905,6 +1917,7 @@ private struct FileSelectionActionBar: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct FilePasteBar: View {
     let itemCount: Int
     let mode: FileTransferMode
@@ -1939,6 +1952,7 @@ private struct FilePasteBar: View {
     }
 }
 
+@available(iOS 16.0, *)
 extension FileBrowserView {
     init(
         containerPath: String,
@@ -1958,6 +1972,7 @@ extension FileBrowserView {
     }
 }
 
+@available(iOS 16.0, *)
 struct FileQuickLookView: View {
     @Environment(\.appLanguage) private var language
     let file: FileEntry
@@ -2035,6 +2050,7 @@ struct FileQuickLookView: View {
     }
 }
 
+@available(iOS 16.0, *)
 private struct PreparedFilePreview {
     let fileURL: URL
     let directoryURL: URL
@@ -2042,8 +2058,10 @@ private struct PreparedFilePreview {
 
 /// Thrown when a file exceeds the QuickLook copy cap; the view maps it to
 /// a dedicated "too large" message instead of a generic preview error.
+@available(iOS 16.0, *)
 private struct FilePreviewTooLargeError: Error {}
 
+@available(iOS 16.0, *)
 private enum FilePreviewService {
     /// Oversized files used to copyItem in full before QuickLook appeared —
     /// a 1-2 GB video meant 10-30 s of an uncancellable "Loading…". The copy
@@ -2096,6 +2114,7 @@ private enum FilePreviewService {
     }
 }
 
+@available(iOS 16.0, *)
 private struct FileQuickLookController: UIViewControllerRepresentable {
     let url: URL
 

@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct LogView: View {
     @ObservedObject var appLog = AppLog.shared
     @Environment(\.dismiss) private var dismiss
