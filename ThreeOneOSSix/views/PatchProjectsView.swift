@@ -1188,6 +1188,7 @@ private struct PatchProjectDetailView: View {
     @State private var shareRequest: PatchShareRequest?
     @State private var receipt: PatchTransactionReceipt?
     @State private var detailError: String?
+    @State private var actionAlert: PatchStoreAlert?
 
     private var item: PatchLibraryItem? {
         store.items.first(where: { $0.id == projectID })
