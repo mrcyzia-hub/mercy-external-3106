@@ -320,27 +320,31 @@ enum PatchTransaction {
 
         do {
             for resolved in resolvedDirectories where !fileManager.fileExists(atPath: resolved.target.path) {
-                // Grants for the container root and the target's parent so
-                // missing intermediate directories (e.g. "Documents") can be
-                // created as well.
-                let dirRootGrant = ContainerStore.grantContainerAccess(resolved.containerRoot.path)
+                // Writable grants for the container root and the target's
+                // parent so missing intermediate directories (e.g. "Documents")
+                // can be created inside the other app's container.
+                let dirRootGrant = SandboxAccess.grant(path: resolved.containerRoot.path, writable: true)
                 if dirRootGrant >= 0 { targetGrants.append(dirRootGrant) }
-                let parentGrant = ContainerStore.grantContainerAccess(
-                    resolved.target.deletingLastPathComponent().path
+                let parentGrant = SandboxAccess.grant(
+                    path: resolved.target.deletingLastPathComponent().path,
+                    writable: true
                 )
                 if parentGrant >= 0 { targetGrants.append(parentGrant) }
-                try fileManager.createDirectory(
-                    at: resolved.target,
-                    withIntermediateDirectories: true
-                )
+                try SandboxAccess.withGrant(directory: resolved.containerRoot.path, writable: true) {
+                    try fileManager.createDirectory(
+                        at: resolved.target,
+                        withIntermediateDirectories: true
+                    )
+                }
             }
             for (index, resolved) in resolvedRules.enumerated() {
                 PatchTransactionDiagnostics.set("write: \(resolved.rule.bundleID)/\(resolved.rule.relativePath)")
                 try beforeWrite?(index)
-                let writeRootGrant = ContainerStore.grantContainerAccess(resolved.containerRoot.path)
+                let writeRootGrant = SandboxAccess.grant(path: resolved.containerRoot.path, writable: true)
                 if writeRootGrant >= 0 { targetGrants.append(writeRootGrant) }
-                let parentGrant = ContainerStore.grantContainerAccess(
-                    resolved.target.deletingLastPathComponent().path
+                let parentGrant = SandboxAccess.grant(
+                    path: resolved.target.deletingLastPathComponent().path,
+                    writable: true
                 )
                 if parentGrant >= 0 { targetGrants.append(parentGrant) }
                 let appliedSourceURL = records[index].appliedFilename.map {
