@@ -25,7 +25,7 @@ enum AntiCrackGuard {
     private static let suspiciousImageFragments: [String] = [
         "substrate", "substitute", "frida", "cycript", "sslkillswitch",
         "liberty", "choicy", "tweakinject", "flexloader", "hookkit",
-        "ellekit", "dopamine", "fridagadget", "gadget", "flex", "libhooker", "tweakloader"
+        "fridagadget"
     ]
 
     /// Dynamic linker injection / hooking environment variables.
@@ -36,10 +36,22 @@ enum AntiCrackGuard {
 
     static func hasSuspiciousEnvironment() -> Bool {
         let env = ProcessInfo.processInfo.environment
-        for key in suspiciousEnvKeys {
-            if let value = env[key], !value.isEmpty { return true }
+        for (key, value) in env {
+            let k = key.uppercased()
+            let v = String(value).lowercased()
+            if k.hasPrefix("FRIDA") {
+                if !v.isEmpty { return true }
+                continue
+            }
+            guard k == "DYLD_INSERT_LIBRARIES" || k == "DYLD_FRAMEWORK_PATH" || k == "DYLD_LIBRARY_PATH" else { continue }
+            // Ignore the jailbreak runtime injection used on jailbroken devices
+            // (Dopamine/ElleKit/unc0ver/Taurine/palera1n) — only flag foreign libraries.
+            for part in v.split(separator: ":").map(String.init) where !part.isEmpty {
+                let isAllowedRuntime = allowedRuntimeFragments.contains(where: { part.contains($0) })
+                if !isAllowedRuntime { return true }
+            }
         }
-        return env.keys.contains(where: { $0.uppercased().hasPrefix("FRIDA") })
+        return false
     }
 
     /// Marks the process as non-debuggable. Safe to call once at launch.
@@ -53,12 +65,21 @@ enum AntiCrackGuard {
         return expectedBundleIDs.contains(id)
     }
 
+    /// Jailbreak runtimes that legitimately load into every process on a
+    /// jailbroken device (Dopamine / ElleKit / unc0ver / Taurine / palera1n) and
+    /// that the container-access backends rely on. Never treated as attacks.
+    private static let allowedRuntimeFragments: [String] = [
+        "/var/jb/", "ellekit", "libsubstrate", "substrate", "libsubstitute",
+        "substitute", "libhooker", "tweakloader", "dopamine", "jbroot"
+    ]
+
     static func hasInjectedHookLibrary() -> Bool {
         let count = _dyld_image_count()
         guard count > 0 else { return false }
         for index in 0..<count {
             guard let raw = _dyld_get_image_name(index) else { continue }
             let name = String(cString: raw).lowercased()
+            if allowedRuntimeFragments.contains(where: { name.contains($0) }) { continue }
             if suspiciousImageFragments.contains(where: { name.contains($0) }) {
                 return true
             }
