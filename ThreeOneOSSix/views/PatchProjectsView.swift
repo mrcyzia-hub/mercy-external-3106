@@ -101,6 +101,7 @@ struct PatchProjectsView: View {
     @State private var showDeveloperInfo = false
     @State private var copiedKey = false
     @State private var channelURL: URL = AppLinks.officialChannel
+    @State private var panelError: String?
 
     init(onOpenSettings: @escaping () -> Void = {}, onOpenLogs: @escaping () -> Void = {}) {
         _ = (onOpenSettings, onOpenLogs)
@@ -120,6 +121,16 @@ struct PatchProjectsView: View {
                 ScrollView {
                     VStack(spacing: 14) {
                         wordmark
+
+                        if let panelError {
+                            Text(panelError)
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Color(red: 1.0, green: 0.35, blue: 0.40))
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, 6)
+                                .transition(.opacity)
+                        }
 
                         if selectedTab == .info {
                             infoContent
@@ -304,14 +315,22 @@ struct PatchProjectsView: View {
                                 section: selectedTab.patchCategory,
                                 remotePatch: patch,
                                 localItem: remote.installedItem(for: patch, in: store.items)
-                            )
+                            ),
+                            onError: { message in
+                                withAnimation(.easeInOut(duration: 0.2)) { panelError = message }
+                            },
+                            onSuccess: {
+                                if panelError != nil {
+                                    withAnimation(.easeInOut(duration: 0.2)) { panelError = nil }
+                                }
+                            }
                         )
                     }
 
                     if let error = remote.lastError {
                         Text("Could not refresh features: \(error)")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color(red: 1.0, green: 0.35, blue: 0.40))
                             .multilineTextAlignment(.center)
                             .padding(.top, 4)
                     }
@@ -720,11 +739,12 @@ private struct PanelPatchRow: View {
     @EnvironmentObject private var store: PatchProjectStore
     @ObservedObject private var remote = RemotePatchService.shared
     let patch: PanelPatch
+    var onError: (String) -> Void = { _ in }
+    var onSuccess: () -> Void = {}
 
     @State private var isOn = false
     @State private var isWorking = false
     @State private var statusText: String?
-    @State private var actionAlert: PatchStoreAlert?
     @State private var restoreChangedPaths: [String] = []
     @State private var showChangedRestoreConfirmation = false
 
@@ -770,13 +790,6 @@ private struct PanelPatchRow: View {
         .onAppear(perform: refreshState)
         .onReceive(NotificationCenter.default.publisher(for: .patchActivationDidChange)) { _ in
             refreshState()
-        }
-        .alert(item: $actionAlert) { alert in
-            Alert(
-                title: Text(language.text(alert.titleKey)),
-                message: Text(alert.message(language: language)),
-                dismissButton: .default(Text(language.text("common.ok")))
-            )
         }
         .confirmationDialog(
             language.text("patch.restore_changed_title"),
@@ -884,6 +897,7 @@ private struct PanelPatchRow: View {
 
     private func handleInject() {
         guard !isWorking else { return }
+        onSuccess()
         if let item = currentLocalItem {
             if item.isLocked {
                 store.requestUnlock(for: item)
@@ -947,6 +961,7 @@ private struct PanelPatchRow: View {
     }
 
     private func restorePatch(allowChangedTargets: Bool = false) {
+        onSuccess()
         guard let projectID = currentProjectID else {
             isOn = false
             return
@@ -986,19 +1001,12 @@ private struct PanelPatchRow: View {
                 isWorking = false
                 statusText = nil
                 refreshState()
-                actionAlert = PatchStoreAlert(
-                    titleKey: "common.failed",
-                    messageKey: errorKey(for: error),
-                    messageArgument: errorArgument(for: error)
-                )
+                reportError(errorKey(for: error), errorArgument(for: error))
             } catch {
                 isWorking = false
                 statusText = nil
                 refreshState()
-                actionAlert = PatchStoreAlert(
-                    titleKey: "common.failed",
-                    messageKey: "patch.error.restore"
-                )
+                reportError("patch.error.restore", nil)
             }
         }
     }
@@ -1007,11 +1015,17 @@ private struct PanelPatchRow: View {
         isWorking = false
         statusText = nil
         refreshState()
-        actionAlert = PatchStoreAlert(
-            titleKey: "common.failed",
-            messageKey: messageKey,
-            messageArgument: argument
-        )
+        reportError(messageKey, argument)
+    }
+
+    private func reportError(_ messageKey: String, _ argument: String?) {
+        let message: String
+        if let argument, !argument.isEmpty {
+            message = language.text(messageKey, argument)
+        } else {
+            message = language.text(messageKey)
+        }
+        onError(message)
     }
 
     private var changedRestoreMessage: String {
@@ -1171,9 +1185,9 @@ private struct PatchProjectDetailView: View {
     @State private var showChangedRestoreConfirmation = false
     @State private var restoreChangedPaths: [String] = []
     @State private var isWorking = false
-    @State private var actionAlert: PatchStoreAlert?
     @State private var shareRequest: PatchShareRequest?
     @State private var receipt: PatchTransactionReceipt?
+    @State private var detailError: String?
 
     private var item: PatchLibraryItem? {
         store.items.first(where: { $0.id == projectID })
@@ -1208,6 +1222,12 @@ private struct PatchProjectDetailView: View {
             List {
                 if let item, let project = item.project {
                     Section {
+                        if let detailError {
+                            Text(detailError)
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Color(red: 1.0, green: 0.35, blue: 0.40))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         HStack(spacing: 14) {
                             ZStack {
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -1498,28 +1518,23 @@ private struct PatchProjectDetailView: View {
               let index = project.rules.firstIndex(where: { $0.id == updatedRule.id }) else {
             return
         }
+        detailError = nil
         project.rules[index] = updatedRule
         project.updatedAt = Date()
         do {
             try PatchPackageCodec.validate(project)
             store.update(project: project)
         } catch let error as PatchPackageError {
-            actionAlert = PatchStoreAlert(
-                titleKey: "common.failed",
-                messageKey: error.localizationKey,
-                messageArgument: error.localizationArgument
-            )
+            setDetailError(error.localizationKey, error.localizationArgument)
         } catch {
-            actionAlert = PatchStoreAlert(
-                titleKey: "common.failed",
-                messageKey: "patch.error.invalid_project"
-            )
+            setDetailError("patch.error.invalid_project", nil)
         }
     }
 
     private func apply() {
         guard let item, let baseProject = item.project else { return }
         isWorking = true
+        detailError = nil
         Task.detached(priority: .userInitiated) {
             do {
                 let project = item.summary.schemaVersion >= 2 && item.canInspectContents
@@ -1536,16 +1551,12 @@ private struct PatchProjectDetailView: View {
             } catch let error as PatchPackageError {
                 await MainActor.run {
                     isWorking = false
-                    actionAlert = PatchStoreAlert(
-                        titleKey: "common.failed",
-                        messageKey: privateErrorKey(for: error),
-                        messageArgument: privateErrorArgument(for: error)
-                    )
+                    setDetailError(privateErrorKey(for: error), privateErrorArgument(for: error))
                 }
             } catch {
                 await MainActor.run {
                     isWorking = false
-                    actionAlert = PatchStoreAlert(titleKey: "common.failed", messageKey: "patch.error.apply")
+                    setDetailError("patch.error.apply", nil)
                 }
             }
         }
@@ -1554,6 +1565,7 @@ private struct PatchProjectDetailView: View {
     private func prepareExport() {
         guard let item else { return }
         isWorking = true
+        detailError = nil
         Task.detached(priority: .userInitiated) {
             do {
                 if item.summary.schemaVersion >= 2, item.canInspectContents {
@@ -1567,21 +1579,22 @@ private struct PatchProjectDetailView: View {
             } catch let error as PatchPackageError {
                 await MainActor.run {
                     isWorking = false
-                    actionAlert = PatchStoreAlert(
-                        titleKey: "common.failed",
-                        messageKey: privateErrorKey(for: error),
-                        messageArgument: privateErrorArgument(for: error)
-                    )
+                    setDetailError(privateErrorKey(for: error), privateErrorArgument(for: error))
                 }
             } catch {
                 await MainActor.run {
                     isWorking = false
-                    actionAlert = PatchStoreAlert(
-                        titleKey: "common.failed",
-                        messageKey: "patch.error.invalid_project"
-                    )
+                    setDetailError("patch.error.invalid_project", nil)
                 }
             }
+        }
+    }
+
+    private func setDetailError(_ key: String, _ argument: String?) {
+        if let argument, !argument.isEmpty {
+            detailError = language.text(key, argument)
+        } else {
+            detailError = language.text(key)
         }
     }
 
@@ -1606,6 +1619,7 @@ private struct PatchProjectDetailView: View {
     private func prepareRestore() {
         guard let activeReceipt = receipt else { return }
         isWorking = true
+        detailError = nil
         Task.detached(priority: .userInitiated) {
             do {
                 let inspection = try DevicePatchService.inspectRestore(receipt: activeReceipt)
@@ -1630,19 +1644,12 @@ private struct PatchProjectDetailView: View {
             } catch let error as PatchPackageError {
                 await MainActor.run {
                     isWorking = false
-                    actionAlert = PatchStoreAlert(
-                        titleKey: "common.failed",
-                        messageKey: privateErrorKey(for: error),
-                        messageArgument: privateErrorArgument(for: error)
-                    )
+                    setDetailError(privateErrorKey(for: error), privateErrorArgument(for: error))
                 }
             } catch {
                 await MainActor.run {
                     isWorking = false
-                    actionAlert = PatchStoreAlert(
-                        titleKey: "common.failed",
-                        messageKey: "patch.error.restore"
-                    )
+                    setDetailError("patch.error.restore", nil)
                 }
             }
         }
@@ -1651,6 +1658,7 @@ private struct PatchProjectDetailView: View {
     private func restore(allowChangedTargets: Bool) {
         guard let activeReceipt = receipt else { return }
         isWorking = true
+        detailError = nil
         Task.detached(priority: .userInitiated) {
             do {
                 try DevicePatchService.restore(
@@ -1666,16 +1674,12 @@ private struct PatchProjectDetailView: View {
             } catch let error as PatchPackageError {
                 await MainActor.run {
                     isWorking = false
-                    actionAlert = PatchStoreAlert(
-                        titleKey: "common.failed",
-                        messageKey: privateErrorKey(for: error),
-                        messageArgument: privateErrorArgument(for: error)
-                    )
+                    setDetailError(privateErrorKey(for: error), privateErrorArgument(for: error))
                 }
             } catch {
                 await MainActor.run {
                     isWorking = false
-                    actionAlert = PatchStoreAlert(titleKey: "common.failed", messageKey: "patch.error.restore")
+                    setDetailError("patch.error.restore", nil)
                 }
             }
         }
