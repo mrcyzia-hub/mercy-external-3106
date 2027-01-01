@@ -41,44 +41,44 @@ enum GameChoice: String, CaseIterable, Identifiable {
 }
 
 enum PanelTab: String, CaseIterable, Identifiable {
-    // Order defines the bottom tab bar: AIMBOT | HOLOGRAM | MODE SKIN | MORE
-    case aim, hologram, skin, more
+    // Order defines the bottom tab bar: APP | HOLOGRAM | MOD SKIN | EXTRAS
+    case app, hologram, skin, extras
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .aim: return "Aimbot"
+        case .app: return "App"
         case .hologram: return "Hologram"
-        case .skin: return "Mode Skin"
-        case .more: return "More"
+        case .skin: return "Mod Skin"
+        case .extras: return "Extras"
         }
     }
 
     var symbol: String {
         switch self {
-        case .aim: return "flame.fill"
+        case .app: return "square.grid.2x2.fill"
         case .hologram: return "square.3.layers.3d"
         case .skin: return "tshirt.fill"
-        case .more: return "ellipsis"
+        case .extras: return "ellipsis.circle.fill"
         }
     }
 
     var patchCategory: String {
         switch self {
-        case .aim: return "aim"
+        case .app: return "app"
         case .hologram: return "hologram"
         case .skin: return "skin"
-        case .more: return ""
+        case .extras: return "extras"
         }
     }
 
     var defaultIcon: String {
         switch self {
-        case .aim: return "scope"
+        case .app: return "square.grid.2x2.fill"
         case .hologram: return "cube.transparent"
         case .skin: return "tshirt.fill"
-        case .more: return "ellipsis"
+        case .extras: return "ellipsis.circle.fill"
         }
     }
 }
@@ -90,7 +90,7 @@ struct PatchProjectsView: View {
     @EnvironmentObject private var store: PatchProjectStore
     @StateObject private var remote = RemotePatchService.shared
     @State private var selectedGame: GameChoice = .freeFireNormal
-    @State private var selectedTab: PanelTab = .aim
+    @State private var selectedTab: PanelTab = .app
     @State private var showDeveloperInfo = false
 
     init(onOpenSettings: @escaping () -> Void = {}, onOpenLogs: @escaping () -> Void = {}) {
@@ -427,7 +427,7 @@ struct PatchProjectsView: View {
 
     private var tabBar: some View {
         HStack(spacing: 4) {
-            ForEach(PanelTab.allCases.filter { $0 != .more }) { tab in
+            ForEach(PanelTab.allCases) { tab in
                 Button {
                     withAnimation(.easeInOut(duration: 0.16)) {
                         selectedTab = tab
@@ -527,9 +527,10 @@ private struct PanelPatchRow: View {
         let custom = patch.icon.trimmingCharacters(in: .whitespacesAndNewlines)
         if !custom.isEmpty { return custom }
         switch patch.section.lowercased() {
-        case "aim": return "scope"
+        case "app": return "square.grid.2x2.fill"
         case "hologram": return "cube.transparent"
         case "skin": return "tshirt.fill"
+        case "extras": return "ellipsis.circle.fill"
         default: return "square.grid.2x2.fill"
         }
     }
