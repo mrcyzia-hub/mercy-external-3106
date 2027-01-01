@@ -16,6 +16,8 @@ extension Notification.Name {
 enum AppLinks {
     /// Official MRCY WhatsApp channel.
     static let whatsAppChannel = URL(string: "https://chat.whatsapp.com/IsV6DwhPkeJH40vC17XJV2?s=cl&p=i&iam=2")!
+    /// Official channel (Telegram control bot / updates hub).
+    static let officialChannel = URL(string: "https://t.me/mrcyexternel_bot")!
 }
 
 /// The two supported games. Features and patches stay completely separate.
@@ -41,44 +43,48 @@ enum GameChoice: String, CaseIterable, Identifiable {
 }
 
 enum PanelTab: String, CaseIterable, Identifiable {
-    // Order defines the bottom tab bar: APP | HOLOGRAM | MOD SKIN | EXTRAS
-    case app, hologram, skin, extras
+    // Order defines the bottom tab bar: AIMBOT | HOLOGRAMS | MODE SKIN | EXTRAS | INFO
+    case aim, hologram, skin, extras, info
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .app: return "App"
-        case .hologram: return "Hologram"
-        case .skin: return "Mod Skin"
+        case .aim: return "Aimbot"
+        case .hologram: return "Holograms"
+        case .skin: return "Mode Skin"
         case .extras: return "Extras"
+        case .info: return "Info"
         }
     }
 
     var symbol: String {
         switch self {
-        case .app: return "square.grid.2x2.fill"
+        case .aim: return "flame.fill"
         case .hologram: return "square.3.layers.3d"
         case .skin: return "tshirt.fill"
-        case .extras: return "ellipsis.circle.fill"
+        case .extras: return "square.grid.2x2.fill"
+        case .info: return "info.circle.fill"
         }
     }
 
     var patchCategory: String {
         switch self {
-        case .app: return "app"
+        case .aim: return "app"
         case .hologram: return "hologram"
         case .skin: return "skin"
         case .extras: return "extras"
+        case .info: return ""
         }
     }
 
     var defaultIcon: String {
         switch self {
-        case .app: return "square.grid.2x2.fill"
+        case .aim: return "scope"
         case .hologram: return "cube.transparent"
         case .skin: return "tshirt.fill"
-        case .extras: return "ellipsis.circle.fill"
+        case .extras: return "square.grid.2x2.fill"
+        case .info: return "info.circle.fill"
         }
     }
 }
@@ -89,13 +95,11 @@ struct PatchProjectsView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var store: PatchProjectStore
     @StateObject private var remote = RemotePatchService.shared
+    @EnvironmentObject private var license: LicenseManager
     @State private var selectedGame: GameChoice = .freeFireNormal
-    @State private var selectedTab: PanelTab = .app
+    @State private var selectedTab: PanelTab = .aim
     @State private var showDeveloperInfo = false
 
-    init(onOpenSettings: @escaping () -> Void = {}, onOpenLogs: @escaping () -> Void = {}) {
-        _ = (onOpenSettings, onOpenLogs)
-    }
     private func remotePatches(in category: String, for game: GameChoice) -> [RemotePatch] {
         remote.patches.filter {
             $0.category.lowercased() == category && $0.gameKey == game.gameKey
@@ -113,11 +117,13 @@ struct PatchProjectsView: View {
 
                         gameToggle
 
-                        categoryContent
+                        if selectedTab == .info {
+                            infoContent
+                        } else {
+                            categoryContent
+                        }
 
-                        moreContent
-
-                        Text("DUAL PURPOSE • DEMON EXTERNAL")
+                        Text("DUAL PURPOSE • MRCY EXTERNAL")
                             .font(.system(size: 10, weight: .bold, design: .rounded))
                             .kerning(1.6)
                             .foregroundStyle(.white.opacity(0.32))
@@ -146,7 +152,7 @@ struct PatchProjectsView: View {
             .alert("Developer Version", isPresented: $showDeveloperInfo) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Demon External — Official Build\nDeveloper: Demon\nVersion 2.0 • Dual Purpose Panel\nManaged through the official Admin Dashboard.")
+                Text("MRCY External — Official Build\nDeveloper: MRCY\nVersion 2.0 • Dual Purpose Panel\nManaged through the official Admin Dashboard.")
             }
         }
     }
@@ -158,7 +164,7 @@ struct PatchProjectsView: View {
             HStack(spacing: 14) {
                 MRCYBrandLogo(size: 64)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("DEMON")
+                    Text("MRCY")
                         .font(.system(size: 42, weight: .black, design: .rounded))
                         .italic()
                         .kerning(2)
@@ -175,7 +181,7 @@ struct PatchProjectsView: View {
             Rectangle()
                 .fill(
                     LinearGradient(
-                        colors: [Color.clear, AppTheme.accentHot.opacity(0.65), Color.clear],
+                        colors: [Color.clear, AppTheme.accent.opacity(0.55), Color.clear],
                         startPoint: .leading,
                         endPoint: .trailing
                     )
@@ -185,7 +191,7 @@ struct PatchProjectsView: View {
         }
         .padding(.top, 2)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("Demon External"))
+        .accessibilityLabel(Text("MRCY External"))
     }
 
     // MARK: - Game toggle (FF Normal / FF Max)
@@ -197,25 +203,19 @@ struct PatchProjectsView: View {
                 Button {
                     selectedGame = game
                 } label: {
-                    HStack(spacing: 9) {
+                    HStack(spacing: 8) {
                         Image(systemName: game.symbol)
-                            .font(.system(size: 16, weight: .black))
+                            .font(.system(size: 15, weight: .black))
                             .foregroundStyle(selected ? Color.black.opacity(0.85) : AppTheme.accent)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("PREPARE")
-                                .font(.system(size: 8.5, weight: .heavy, design: .rounded))
-                                .kerning(1.6)
-                                .opacity(0.72)
-                            Text(game == .freeFireNormal ? "NORMAL" : "MAX")
-                                .font(.system(size: 17, weight: .heavy, design: .rounded))
-                                .kerning(0.9)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                        }
+                        Text(game.shortTitle)
+                            .font(.system(size: 16, weight: .heavy, design: .rounded))
+                            .kerning(0.6)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                     }
                     .foregroundStyle(selected ? Color.black.opacity(0.9) : Color.white.opacity(0.88))
                     .frame(maxWidth: .infinity)
-                    .frame(height: 58)
+                    .frame(height: 54)
                     .background(
                         ZStack {
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -267,11 +267,10 @@ struct PatchProjectsView: View {
                                 lineWidth: selected ? 1.6 : 1.0
                             )
                     )
-                    .shadow(color: Color.white.opacity(selected ? 0.22 : 0.04), radius: selected ? 14 : 5, x: 0, y: 3)
-                    .shadow(color: AppTheme.accentHot.opacity(selected ? 0.34 : 0.0), radius: selected ? 16 : 0, x: 0, y: 4)
+                    .shadow(color: Color.white.opacity(selected ? 0.22 : 0.05), radius: selected ? 14 : 5, x: 0, y: 3)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("Prepare \(game == .freeFireNormal ? "Normal" : "Max") features"))
+                .accessibilityLabel(Text("\(game.shortTitle) features"))
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
@@ -331,7 +330,7 @@ struct PatchProjectsView: View {
                     .font(.system(.subheadline, design: .rounded).weight(.bold))
             }
             .buttonStyle(.borderedProminent)
-            .tint(AppTheme.accentHot)
+            .tint(AppTheme.accent)
         }
         .frame(maxWidth: .infinity)
         .appCard(padding: 22)
@@ -339,14 +338,10 @@ struct PatchProjectsView: View {
 
     // MARK: - MORE (only the official WhatsApp channel)
 
-    private var moreContent: some View {
+    private var infoContent: some View {
         VStack(spacing: 10) {
-            Text("MORE")
-                .font(.system(size: 10, weight: .heavy, design: .rounded))
-                .kerning(1.8)
-                .foregroundStyle(.white.opacity(0.38))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 4)
+            subscriptionCard
+
             Link(destination: AppLinks.whatsAppChannel) {
                 HStack(spacing: 12) {
                     ZStack {
@@ -359,14 +354,14 @@ struct PatchProjectsView: View {
                     .frame(width: 48, height: 48)
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("COMMUNITY")
+                        Text("OFFICIAL GROUP")
                             .font(.system(size: 11, weight: .heavy, design: .rounded))
                             .kerning(1.0)
                             .foregroundStyle(AppTheme.accentSecondary)
-                        Text("WhatsApp Official Group")
+                        Text("Official Group")
                             .font(.system(size: 16, weight: .heavy, design: .rounded))
                             .foregroundStyle(.white)
-                        Text("Tap to join the official community")
+                        Text("Tap to join the official WhatsApp group")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -390,23 +385,21 @@ struct PatchProjectsView: View {
                 .appCard(padding: 12)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("Official WhatsApp Group — tap to join"))
+            .accessibilityLabel(Text("Official Group — tap to join"))
 
-            Button {
-                showDeveloperInfo = true
-            } label: {
+            Link(destination: AppLinks.officialChannel) {
                 HStack(spacing: 12) {
-                    AppRowIcon(systemName: "hammer.fill", symbolSize: 19, frameSize: 48)
+                    AppRowIcon(systemName: "megaphone.fill", symbolSize: 19, frameSize: 48)
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("PRIVATE BUILD")
+                        Text("OFFICIAL CHANNEL")
                             .font(.system(size: 11, weight: .heavy, design: .rounded))
                             .kerning(1.0)
                             .foregroundStyle(AppTheme.accentSecondary)
-                        Text("Developer Version")
+                        Text("Official Channel")
                             .font(.system(size: 16, weight: .heavy, design: .rounded))
                             .foregroundStyle(.white)
-                        Text("Demon External — Official Build • v2.0")
+                        Text("Tap to open official updates channel")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -420,9 +413,161 @@ struct PatchProjectsView: View {
                 .appCard(padding: 12)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("Developer Version"))
+            .accessibilityLabel(Text("Official Channel"))
+
+            HStack(spacing: 12) {
+                AppRowIcon(systemName: "hammer.fill", symbolSize: 19, frameSize: 48)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("DEVELOPER")
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .kerning(1.0)
+                        .foregroundStyle(AppTheme.accentSecondary)
+                    Text("Developer: MR CY")
+                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text("MRCY External • Official Build")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 4)
+            }
+            .appCard(padding: 12)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text("Developer: MR CY"))
         }
     }
+
+    // MARK: - Live subscription status (connected to the real license/expiry data)
+
+    private var subscriptionCard: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            subscriptionContent(now: context.date)
+        }
+    }
+
+    private func subscriptionContent(now: Date) -> some View {
+        let expiry = license.expiryDate
+        let remaining = expiry.map { max(0, $0.timeIntervalSince(now)) } ?? 0
+        let isActive = expiry != nil && remaining > 0
+        let total = Int(remaining.rounded(.down))
+        let days = total / 86400
+        let hours = (total % 86400) / 3600
+        let minutes = (total % 3600) / 60
+        let seconds = total % 60
+        let statusColor = isActive ? Color(red: 0.35, green: 0.90, blue: 0.55) : Color(red: 1.0, green: 0.42, blue: 0.42)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                AppRowIcon(systemName: "key.fill", symbolSize: 17, frameSize: 42)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("SUBSCRIPTION")
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .kerning(1.0)
+                        .foregroundStyle(AppTheme.accentSecondary)
+                    Text(isActive ? "ACTIVE" : "EXPIRED")
+                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .foregroundStyle(statusColor)
+                }
+                Spacer(minLength: 4)
+                HStack(spacing: 5) {
+                    Circle().fill(statusColor).frame(width: 7, height: 7)
+                    Text("LIVE").font(.system(size: 10, weight: .heavy, design: .rounded)).kerning(1.2).foregroundStyle(.secondary)
+                }
+            }
+
+            Rectangle().fill(Color.white.opacity(0.10)).frame(height: 1)
+
+            subscriptionRow("Key Status", isActive ? "Active" : "Expired", color: statusColor)
+            subscriptionRow("Key Duration", subscriptionDurationText)
+            subscriptionRow("Activation Date", subscriptionDateText(license.activatedAt))
+            subscriptionRow("Remaining Time", isActive ? "\(days)d \(hours)h \(minutes)m \(seconds)s" : "Expired", color: isActive ? .white : statusColor)
+
+            if isActive {
+                HStack(spacing: 8) {
+                    countdownBox(String(format: "%02d", days), label: "DAYS", color: statusColor)
+                    countdownBox(String(format: "%02d", hours), label: "HOURS", color: statusColor)
+                    countdownBox(String(format: "%02d", minutes), label: "MINUTES", color: statusColor)
+                    countdownBox(String(format: "%02d", seconds), label: "SECONDS", color: statusColor)
+                }
+            } else {
+                Text("EXPIRED")
+                    .font(.system(size: 20, weight: .heavy, design: .rounded))
+                    .kerning(3)
+                    .foregroundStyle(statusColor)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.white.opacity(0.05))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(statusColor.opacity(0.45), lineWidth: 1)
+                    )
+            }
+        }
+        .appCard(padding: 14)
+    }
+
+    private var subscriptionDurationText: String {
+        guard let seconds = license.durationSeconds, seconds > 0 else { return "—" }
+        let value = Int(seconds.rounded())
+        if value % 86400 == 0 {
+            let days = value / 86400
+            return days == 1 ? "1 Day" : "\(days) Days"
+        }
+        if value % 3600 == 0 {
+            let hours = value / 3600
+            return hours == 1 ? "1 Hour" : "\(hours) Hours"
+        }
+        return "\(max(1, value / 60)) Minutes"
+    }
+
+    private func subscriptionDateText(_ raw: String?) -> String {
+        guard let date = LicenseManager.parseDate(raw) else { return "—" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "dd MMM yyyy • hh:mm a"
+        return formatter.string(from: date)
+    }
+
+    private func subscriptionRow(_ label: String, _ value: String, color: Color = .white) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 12)
+            Text(value)
+                .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                .foregroundStyle(color)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+
+    private func countdownBox(_ value: String, label: String, color: Color) -> some View {
+        VStack(spacing: 3) {
+            Text(value)
+                .font(.system(size: 22, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(color)
+            Text(label)
+                .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                .kerning(1.1)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.white.opacity(0.06))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(AppTheme.accent.opacity(0.25), lineWidth: 1)
+        )
+    }
+
     // MARK: - Bottom tab bar
 
     private var tabBar: some View {
@@ -443,17 +588,17 @@ struct PatchProjectsView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.65)
                     }
-                    .foregroundStyle(selectedTab == tab ? Color.black.opacity(0.86) : Color.white.opacity(0.62))
+                    .foregroundStyle(selectedTab == tab ? AppTheme.accent : Color.white.opacity(0.68))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
                     .background(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(selectedTab == tab ? AnyShapeStyle(AppTheme.pillGradient) : AnyShapeStyle(Color.clear))
+                            .fill(selectedTab == tab ? AppTheme.accent.opacity(0.16) : Color.clear)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .strokeBorder(
-                                selectedTab == tab ? Color.white.opacity(0.80) : Color.clear,
+                                selectedTab == tab ? AppTheme.accent.opacity(0.55) : Color.clear,
                                 lineWidth: 1
                             )
                     )
@@ -474,7 +619,7 @@ struct PatchProjectsView: View {
                         .strokeBorder(AppTheme.accent.opacity(0.42), lineWidth: 1.2)
                 )
                 .shadow(color: Color.black.opacity(0.7), radius: 16, x: 0, y: 6)
-                .shadow(color: AppTheme.accentHot.opacity(0.28), radius: 14, x: 0, y: 0)
+                .shadow(color: AppTheme.accent.opacity(0.28), radius: 14, x: 0, y: 0)
         )
         .padding(.horizontal, 12)
         .padding(.bottom, 2)
@@ -527,7 +672,7 @@ private struct PanelPatchRow: View {
         let custom = patch.icon.trimmingCharacters(in: .whitespacesAndNewlines)
         if !custom.isEmpty { return custom }
         switch patch.section.lowercased() {
-        case "app": return "square.grid.2x2.fill"
+        case "app", "aim": return "square.grid.2x2.fill"
         case "hologram": return "cube.transparent"
         case "skin": return "tshirt.fill"
         case "extras": return "ellipsis.circle.fill"
@@ -638,7 +783,7 @@ private struct PanelPatchRow: View {
             Text(isOn ? "ON" : "OFF")
                 .font(.system(size: 11, weight: .heavy, design: .rounded))
                 .kerning(0.4)
-                .foregroundStyle(isOn ? AppTheme.accentHot : Color.white.opacity(0.52))
+                .foregroundStyle(isOn ? AppTheme.accent : Color.white.opacity(0.55))
                 .frame(width: 26, alignment: .trailing)
 
             Toggle("", isOn: toggleBinding)
@@ -692,6 +837,7 @@ private struct PanelPatchRow: View {
                 isWorking = false
                 statusText = nil
                 refreshState()
+                store.reload()
                 NotificationCenter.default.post(name: .patchActivationDidChange, object: nil)
             } catch let error as PatchPackageError {
                 finishFailure(errorKey(for: error), errorArgument(for: error))
@@ -714,6 +860,7 @@ private struct PanelPatchRow: View {
                 isWorking = false
                 statusText = nil
                 refreshState()
+                store.reload()
                 NotificationCenter.default.post(name: .patchActivationDidChange, object: nil)
             } catch let error as PatchPackageError {
                 finishFailure(errorKey(for: error), errorArgument(for: error))
@@ -737,9 +884,17 @@ private struct PanelPatchRow: View {
         statusText = "RESTORING…"
         Task { @MainActor in
             do {
-                // Single restore pass: if a target was modified externally the
-                // transaction throws .restoreTargetsChanged(paths) before
-                // touching anything (no separate inspect round-trip).
+                let inspection = try await Task.detached(priority: .userInitiated) {
+                    try DevicePatchService.inspectRestore(receipt: activeReceipt)
+                }.value
+                if !allowChangedTargets && !inspection.changedTargets.isEmpty {
+                    isWorking = false
+                    statusText = nil
+                    refreshState()
+                    restoreChangedPaths = inspection.changedTargets.map(\.displayPath)
+                    showChangedRestoreConfirmation = true
+                    return
+                }
                 try await Task.detached(priority: .userInitiated) {
                     try DevicePatchService.restore(
                         receipt: activeReceipt,
@@ -749,16 +904,12 @@ private struct PanelPatchRow: View {
                 isWorking = false
                 statusText = nil
                 refreshState()
+                store.reload()
                 NotificationCenter.default.post(name: .patchActivationDidChange, object: nil)
             } catch let error as PatchPackageError {
                 isWorking = false
                 statusText = nil
                 refreshState()
-                if case .restoreTargetsChanged(let paths) = error, !allowChangedTargets {
-                    restoreChangedPaths = paths
-                    showChangedRestoreConfirmation = true
-                    return
-                }
                 actionAlert = PatchStoreAlert(
                     titleKey: "common.failed",
                     messageKey: errorKey(for: error),
@@ -828,8 +979,8 @@ struct MercySwitchStyle: ToggleStyle {
                 Capsule()
                     .fill(
                         configuration.isOn
-                            ? AnyShapeStyle(LinearGradient(colors: [Color(red: 1.00, green: 0.32, blue: 0.38), Color(red: 0.72, green: 0.06, blue: 0.18)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            : AnyShapeStyle(Color(red: 0.15, green: 0.15, blue: 0.18))
+                            ? AnyShapeStyle(Color(red: 0.36, green: 0.36, blue: 0.40))
+                            : AnyShapeStyle(Color(red: 0.17, green: 0.17, blue: 0.19))
                     )
                     .overlay(
                         Capsule().strokeBorder(
@@ -838,7 +989,7 @@ struct MercySwitchStyle: ToggleStyle {
                         )
                     )
                     .frame(width: 56, height: 30)
-                    .shadow(color: AppTheme.accentHot.opacity(configuration.isOn ? 0.55 : 0.05), radius: configuration.isOn ? 9 : 5)
+                    .shadow(color: Color.white.opacity(configuration.isOn ? 0.20 : 0.06), radius: 7)
 
                 Circle()
                     .fill(Color.white)
@@ -1013,7 +1164,7 @@ private struct PatchProjectDetailView: View {
                             }
                             Toggle("", isOn: toggleBinding)
                                 .labelsHidden()
-                                .toggleStyle(SwitchToggleStyle(tint: AppTheme.accentHot))
+                                .toggleStyle(SwitchToggleStyle(tint: AppTheme.accent))
                                 .disabled(isWorking)
                                 .accessibilityLabel(language.text("patch.toggle.on_title"))
                         }
@@ -1087,25 +1238,17 @@ private struct PatchProjectDetailView: View {
                                 Text("\(project.directories.count)")
                             }
                             if let workspaceURL = item.workspaceURL {
-                                if #available(iOS 16.0, *) {
-                                    NavigationLink {
-                                        FileBrowserView(
-                                            containerPath: workspaceURL.path,
-                                            title: project.name,
-                                            bundleID: nil
-                                        )
-                                    } label: {
-                                        Label(
-                                            language.text("patch.open_workspace"),
-                                            systemImage: "folder"
-                                        )
-                                    }
-                                } else {
+                                NavigationLink {
+                                    FileBrowserView(
+                                        containerPath: workspaceURL.path,
+                                        title: project.name,
+                                        bundleID: nil
+                                    )
+                                } label: {
                                     Label(
                                         language.text("patch.open_workspace"),
                                         systemImage: "folder"
                                     )
-                                    .foregroundStyle(.secondary)
                                 }
                             }
                         } header: {
@@ -1381,24 +1524,28 @@ private struct PatchProjectDetailView: View {
         isWorking = true
         Task.detached(priority: .userInitiated) {
             do {
-                try DevicePatchService.restore(receipt: activeReceipt)
-                await MainActor.run {
-                    receipt = DevicePatchService.latestReceipt(projectID: projectID)
-                    isWorking = false
-                    NotificationCenter.default.post(name: .patchActivationDidChange, object: nil)
-                    actionAlert = PatchStoreAlert(
-                        titleKey: "common.done",
-                        messageKey: "patch.restored_message"
-                    )
+                let inspection = try DevicePatchService.inspectRestore(receipt: activeReceipt)
+                if inspection.changedTargets.isEmpty {
+                    try DevicePatchService.restore(receipt: activeReceipt)
+                    await MainActor.run {
+                        receipt = DevicePatchService.latestReceipt(projectID: projectID)
+                        isWorking = false
+                        NotificationCenter.default.post(name: .patchActivationDidChange, object: nil)
+                        actionAlert = PatchStoreAlert(
+                            titleKey: "common.done",
+                            messageKey: "patch.restored_message"
+                        )
+                    }
+                } else {
+                    await MainActor.run {
+                        isWorking = false
+                        restoreChangedPaths = inspection.changedTargets.map(\.displayPath)
+                        showChangedRestoreConfirmation = true
+                    }
                 }
             } catch let error as PatchPackageError {
                 await MainActor.run {
                     isWorking = false
-                    if case .restoreTargetsChanged(let paths) = error {
-                        restoreChangedPaths = paths
-                        showChangedRestoreConfirmation = true
-                        return
-                    }
                     actionAlert = PatchStoreAlert(
                         titleKey: "common.failed",
                         messageKey: privateErrorKey(for: error),

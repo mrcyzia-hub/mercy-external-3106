@@ -51,7 +51,7 @@ enum BackendConfig {
     }
 }
 
-/// License Key System client â€” talks to the MRCY backend.
+/// License Key System client — talks to the MRCY backend.
 @MainActor
 final class LicenseManager: ObservableObject {
     enum State: Equatable {
@@ -64,10 +64,39 @@ final class LicenseManager: ObservableObject {
     @Published var isBusy = false
     @Published var errorMessage: String?
     @Published var expiresAt: String?
+    @Published var activatedAt: String? = UserDefaults.standard.string(forKey: "mrcy.license.activatedAt")
+    @Published var durationSeconds: Double? = UserDefaults.standard.object(forKey: "mrcy.license.durationSeconds") as? Double
 
     private let tokenKey = "mrcy.license.token"
     private let keyKey = "mrcy.license.key"
     private let expiryKey = "mrcy.license.expiresAt"
+    private let activatedAtKey = "mrcy.license.activatedAt"
+    private let durationKey = "mrcy.license.durationSeconds"
+
+    var expiryDate: Date? { Self.parseDate(expiresAt) }
+
+    static func parseDate(_ raw: String?) -> Date? {
+        guard let raw, !raw.isEmpty else { return nil }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = iso.date(from: raw) { return date }
+        iso.formatOptions = [.withInternetDateTime]
+        return iso.date(from: raw)
+    }
+
+    private func recordSubscription(_ response: [String: Any]) {
+        if let activated = response["activatedAt"] as? String, !activated.isEmpty {
+            activatedAt = activated
+            UserDefaults.standard.set(activated, forKey: activatedAtKey)
+        }
+        if let seconds = response["durationSeconds"] as? NSNumber {
+            durationSeconds = seconds.doubleValue
+            UserDefaults.standard.set(seconds.doubleValue, forKey: durationKey)
+        } else if let days = response["durationDays"] as? NSNumber {
+            durationSeconds = days.doubleValue * 86400
+            UserDefaults.standard.set(days.doubleValue * 86400, forKey: durationKey)
+        }
+    }
 
     private var deviceID: String {
         UIDevice.current.identifierForVendor?.uuidString ?? "mrcy-unknown-device"
@@ -87,6 +116,7 @@ final class LicenseManager: ObservableObject {
             )
             UserDefaults.standard.set(response["expiresAt"] as? String ?? "", forKey: expiryKey)
             expiresAt = response["expiresAt"] as? String
+            recordSubscription(response)
             errorMessage = nil
             state = .active
         } catch {
@@ -115,6 +145,7 @@ final class LicenseManager: ObservableObject {
             UserDefaults.standard.set(key, forKey: keyKey)
             UserDefaults.standard.set(response["expiresAt"] as? String ?? "", forKey: expiryKey)
             expiresAt = response["expiresAt"] as? String
+            recordSubscription(response)
             errorMessage = nil
             state = .active
         } catch {
@@ -132,7 +163,11 @@ final class LicenseManager: ObservableObject {
         UserDefaults.standard.removeObject(forKey: tokenKey)
         UserDefaults.standard.removeObject(forKey: keyKey)
         UserDefaults.standard.removeObject(forKey: expiryKey)
+        UserDefaults.standard.removeObject(forKey: activatedAtKey)
+        UserDefaults.standard.removeObject(forKey: durationKey)
         expiresAt = nil
+        activatedAt = nil
+        durationSeconds = nil
     }
 
     private func post(path: String, body: [String: Any]) async throws -> [String: Any] {
@@ -173,7 +208,7 @@ struct KeyGateView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     VStack(spacing: 4) {
-                        Text("DEMON")
+                        Text("MRCY")
                             .font(.system(size: 54, weight: .black, design: .rounded))
                             .italic()
                             .kerning(2)
@@ -235,21 +270,21 @@ struct KeyGateView: View {
                         Button(action: activate) {
                             ZStack {
                                 if license.isBusy {
-                                    ProgressView().tint(Color(red: 0.08, green: 0.08, blue: 0.10))
+                                    ProgressView().tint(.white)
                                 } else {
                                     Text("ACTIVATE")
                                         .font(.system(size: 15, weight: .heavy, design: .rounded))
                                         .kerning(1.6)
                                 }
                             }
-                            .foregroundStyle(Color(red: 0.08, green: 0.08, blue: 0.10))
+                            .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 48)
                             .background(
                                 RoundedRectangle(cornerRadius: 15, style: .continuous)
                                     .fill(AppTheme.pillGradient)
                             )
-                            .shadow(color: AppTheme.accentHot.opacity(0.50), radius: 12, x: 0, y: 4)
+                            .shadow(color: AppTheme.accent.opacity(0.55), radius: 12, x: 0, y: 4)
                         }
                         .buttonStyle(.plain)
                         .disabled(license.isBusy || keyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -258,7 +293,7 @@ struct KeyGateView: View {
                     .appCard(padding: 18)
                     .padding(.horizontal, 20)
 
-                    Text("DEMON EXTERNAL â€¢ DUAL PURPOSE")
+                    Text("MRCY EXTERNAL • DUAL PURPOSE")
                         .font(.system(size: 10, weight: .bold, design: .rounded))
                         .kerning(1.6)
                         .foregroundStyle(.white.opacity(0.35))
