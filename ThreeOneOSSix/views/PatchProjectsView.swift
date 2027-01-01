@@ -100,6 +100,7 @@ struct PatchProjectsView: View {
     @State private var selectedTab: PanelTab = .aim
     @State private var showDeveloperInfo = false
     @State private var copiedKey = false
+    @State private var channelURL: URL = AppLinks.officialChannel
 
     init(onOpenSettings: @escaping () -> Void = {}, onOpenLogs: @escaping () -> Void = {}) {
         _ = (onOpenSettings, onOpenLogs)
@@ -351,6 +352,23 @@ struct PatchProjectsView: View {
             supportedDevicesCard
             logoutButton
         }
+        .task { await loadRemoteConfig() }
+    }
+
+    /// Pulls the channel link managed from the Telegram Admin Board so link updates apply automatically.
+    private func loadRemoteConfig() async {
+        let base = await BackendConfig.resolveBaseURL()
+        guard let url = URL(string: "api/v1/config", relativeTo: base.appendingPathComponent("/")) else { return }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 10
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        if let link = object["channelLink"] as? String, let url = URL(string: link),
+           let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" {
+            channelURL = url
+        }
     }
 
     // MARK: - Info section cards
@@ -383,7 +401,7 @@ struct PatchProjectsView: View {
     }
 
     private var officialChannelCard: some View {
-        Link(destination: AppLinks.officialChannel) {
+        Link(destination: channelURL) {
             HStack(spacing: 12) {
                 AppRowIcon(systemName: "megaphone.fill", symbolSize: 19, frameSize: 48)
 

@@ -129,8 +129,10 @@ final class LicenseManager: ObservableObject {
             errorMessage = nil
             state = .active
         } catch {
+            let failure = error as NSError
             clearSession()
-            errorMessage = nil
+            // Keep the server message for maintenance (HTTP 503) so users see why access paused.
+            errorMessage = (failure.domain == "MRCY" && failure.code == 503) ? failure.localizedDescription : nil
             state = .locked
         }
     }
