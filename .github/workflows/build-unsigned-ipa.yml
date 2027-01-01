@@ -35,16 +35,26 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build
 
-      - name: Package unsigned IPA
+      - name: Package unsigned IPAs (Demon External + 3105 External)
         run: |
           APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/3106.app"
           VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
           BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
-          mkdir Payload
-          cp -R "$APP" Payload/
-          zip -qry "3106-${VERSION}-unsigned.ipa" Payload
-          shasum -a 256 "3106-${VERSION}-unsigned.ipa"
-          echo "IPA=3106-${VERSION}-unsigned.ipa" >> "$GITHUB_ENV"
+
+          # Variant 1 — Demon External (3106 engine, 3106 dashboard panel)
+          rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Demon External" Payload/3106.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :MercyBackendURL https://72-60-196-21.sslip.io/e/3106" Payload/3106.app/Info.plist
+          zip -qry "Demon-External-15-27.3.ipa" Payload
+
+          # Variant 2 — 3105 External (same universal 3106 engine, 3105 dashboard panel)
+          rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 3105 External" Payload/3106.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.apple.mobile.MobileHouseArrest" Payload/3106.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :MercyBackendURL https://72-60-196-21.sslip.io/e/3105" Payload/3106.app/Info.plist
+          zip -qry "3105-External-Universal.ipa" Payload
+
+          shasum -a 256 "Demon-External-15-27.3.ipa" "3105-External-Universal.ipa"
           echo "IPA_VERSION=${VERSION}" >> "$GITHUB_ENV"
           echo "IPA_BUILD=${BUILD}" >> "$GITHUB_ENV"
 
@@ -72,5 +82,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: 3106-unsigned-ipa
-          path: "3106-*-unsigned.ipa"
+          name: demon-3105-unsigned-ipas
+          path: |
+            Demon-External-15-27.3.ipa
+            3105-External-Universal.ipa

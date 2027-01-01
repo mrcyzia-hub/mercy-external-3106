@@ -113,11 +113,9 @@ struct PatchProjectsView: View {
 
                         gameToggle
 
-                        if selectedTab == .more {
-                            moreContent
-                        } else {
-                            categoryContent
-                        }
+                        categoryContent
+
+                        moreContent
 
                         Text("DUAL PURPOSE • DEMON EXTERNAL")
                             .font(.system(size: 10, weight: .bold, design: .rounded))
@@ -148,7 +146,7 @@ struct PatchProjectsView: View {
             .alert("Developer Version", isPresented: $showDeveloperInfo) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("MRCY External — Official Build\nDeveloper: MRCY\nVersion 2.0 • Dual Purpose Panel\nManaged through the official Admin Dashboard.")
+                Text("Demon External — Official Build\nDeveloper: Demon\nVersion 2.0 • Dual Purpose Panel\nManaged through the official Admin Dashboard.")
             }
         }
     }
@@ -199,19 +197,25 @@ struct PatchProjectsView: View {
                 Button {
                     selectedGame = game
                 } label: {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 9) {
                         Image(systemName: game.symbol)
-                            .font(.system(size: 15, weight: .black))
+                            .font(.system(size: 16, weight: .black))
                             .foregroundStyle(selected ? Color.black.opacity(0.85) : AppTheme.accent)
-                        Text(game.shortTitle)
-                            .font(.system(size: 16, weight: .heavy, design: .rounded))
-                            .kerning(0.6)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("PREPARE")
+                                .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                                .kerning(1.6)
+                                .opacity(0.72)
+                            Text(game == .freeFireNormal ? "NORMAL" : "MAX")
+                                .font(.system(size: 17, weight: .heavy, design: .rounded))
+                                .kerning(0.9)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                        }
                     }
                     .foregroundStyle(selected ? Color.black.opacity(0.9) : Color.white.opacity(0.88))
                     .frame(maxWidth: .infinity)
-                    .frame(height: 54)
+                    .frame(height: 58)
                     .background(
                         ZStack {
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -267,7 +271,7 @@ struct PatchProjectsView: View {
                     .shadow(color: AppTheme.accentHot.opacity(selected ? 0.34 : 0.0), radius: selected ? 16 : 0, x: 0, y: 4)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("\(game.shortTitle) features"))
+                .accessibilityLabel(Text("Prepare \(game == .freeFireNormal ? "Normal" : "Max") features"))
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
@@ -337,6 +341,12 @@ struct PatchProjectsView: View {
 
     private var moreContent: some View {
         VStack(spacing: 10) {
+            Text("MORE")
+                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                .kerning(1.8)
+                .foregroundStyle(.white.opacity(0.38))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 4)
             Link(destination: AppLinks.whatsAppChannel) {
                 HStack(spacing: 12) {
                     ZStack {
@@ -417,7 +427,7 @@ struct PatchProjectsView: View {
 
     private var tabBar: some View {
         HStack(spacing: 4) {
-            ForEach(PanelTab.allCases) { tab in
+            ForEach(PanelTab.allCases.filter { $0 != .more }) { tab in
                 Button {
                     withAnimation(.easeInOut(duration: 0.16)) {
                         selectedTab = tab

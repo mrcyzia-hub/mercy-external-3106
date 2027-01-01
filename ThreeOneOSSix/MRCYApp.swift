@@ -8,6 +8,7 @@ struct MRCYExternalApp: App {
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
 
     init() {
+        AntiCrackGuard.hardenProcess()
         setupLogCapture()
     }
 

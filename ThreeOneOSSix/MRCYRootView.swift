@@ -9,15 +9,21 @@ private struct AppUpdateNotice: Identifiable {
     let required: Bool
 }
 
-/// Root of the app: a valid license key is required before the MRCY External panel.
+/// Root of the app: a valid license key is required before the MRCY/Demon panel.
+/// Anti-crack guard runs on every launch and foreground transition.
 struct MRCYRootView: View {
     @EnvironmentObject private var patchStore: PatchProjectStore
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var license = LicenseManager()
     @State private var updateNotice: AppUpdateNotice?
+    @State private var securityIssue: String?
 
     var body: some View {
         ZStack {
-            if license.state == .active {
+            if let securityIssue {
+                SecurityLockView(message: securityIssue)
+                    .transition(.opacity)
+            } else if license.state == .active {
                 PatchProjectsView()
                     .transition(.opacity)
             } else if license.state == .locked {
@@ -36,8 +42,14 @@ struct MRCYRootView: View {
         .environmentObject(license)
         .patchStorePresentation(patchStore)
         .task {
+            evaluateSecurity()
             await license.verifySaved()
             await checkForRemoteUpdate()
+        }
+        .onChange(of: scenePhase) { phase in
+            guard phase == .active else { return }
+            evaluateSecurity()
+            Task { await license.verifySaved() }
         }
         .alert(item: $updateNotice) { notice in
             let message = notice.notes.isEmpty
@@ -61,6 +73,10 @@ struct MRCYRootView: View {
                 secondaryButton: .cancel(Text("Later"))
             )
         }
+    }
+
+    private func evaluateSecurity() {
+        securityIssue = AntiCrackGuard.securityVerdict()
     }
 
     /// Checks the Admin Dashboard's published app update (live, no rebuild needed).
@@ -88,5 +104,36 @@ struct MRCYRootView: View {
             url: URL(string: urlString),
             required: (object["required"] as? Bool) == true
         )
+    }
+}
+
+/// Shown instead of the panel when the anti-crack guard detects tampering.
+private struct SecurityLockView: View {
+    let message: String
+
+    var body: some View {
+        ZStack {
+            AppBackground()
+            VStack(spacing: 12) {
+                Image(systemName: "exclamationmark.shield.fill")
+                    .font(.system(size: 42, weight: .bold))
+                    .foregroundStyle(AppTheme.accentHot)
+                Text("SECURITY CHECK FAILED")
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .kerning(1.4)
+                    .foregroundStyle(.white)
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Text("Please install the official build from the dashboard.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(24)
+            .appCard(padding: 22)
+            .padding(.horizontal, 24)
+        }
     }
 }
