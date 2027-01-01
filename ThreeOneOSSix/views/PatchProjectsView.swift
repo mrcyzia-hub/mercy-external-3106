@@ -121,8 +121,6 @@ struct PatchProjectsView: View {
                     VStack(spacing: 14) {
                         wordmark
 
-                        gameToggle
-
                         if selectedTab == .info {
                             infoContent
                         } else {
@@ -158,7 +156,7 @@ struct PatchProjectsView: View {
             .alert("Developer Version", isPresented: $showDeveloperInfo) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("MRCY External — Official Build\nDeveloper: MRCY\nVersion 2.0 • Dual Purpose Panel\nManaged through the official Admin Dashboard.")
+                Text("MRCY External — Official Build\nDeveloper: MRCY\nDual Purpose VIP Panel\nManaged through the official Admin Dashboard.")
             }
         }
     }
@@ -202,6 +200,8 @@ struct PatchProjectsView: View {
 
     // MARK: - Game toggle (FF Normal / FF Max)
 
+    // MARK: - Free Fire option (game logo + MERCY branding + FF Normal / FF Max)
+
     private var gameToggle: some View {
         HStack(spacing: 12) {
             ForEach(GameChoice.allCases) { game in
@@ -209,19 +209,24 @@ struct PatchProjectsView: View {
                 Button {
                     selectedGame = game
                 } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: game.symbol)
-                            .font(.system(size: 15, weight: .black))
-                            .foregroundStyle(selected ? Color.black.opacity(0.85) : AppTheme.accent)
+                    VStack(spacing: 4) {
+                        freeFireGameLogo(for: game)
+                            .frame(width: 34, height: 34)
+
+                        Text("MERCY")
+                            .font(.system(size: 11, weight: .heavy, design: .rounded))
+                            .kerning(1.8)
+                            .foregroundStyle(selected ? Color.black.opacity(0.78) : AppTheme.accentSecondary)
+
                         Text(game.shortTitle)
-                            .font(.system(size: 16, weight: .heavy, design: .rounded))
+                            .font(.system(size: 15, weight: .heavy, design: .rounded))
                             .kerning(0.6)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
+                            .foregroundStyle(selected ? Color.black.opacity(0.92) : Color.white.opacity(0.9))
                     }
-                    .foregroundStyle(selected ? Color.black.opacity(0.9) : Color.white.opacity(0.88))
                     .frame(maxWidth: .infinity)
-                    .frame(height: 54)
+                    .frame(height: 92)
                     .background(
                         ZStack {
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -276,44 +281,83 @@ struct PatchProjectsView: View {
                     .shadow(color: Color.white.opacity(selected ? 0.22 : 0.05), radius: selected ? 14 : 5, x: 0, y: 3)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("\(game.shortTitle) features"))
+                .accessibilityLabel(Text("\(game.shortTitle) — MERCY"))
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
     }
+
+    @ViewBuilder
+    private func freeFireGameLogo(for game: GameChoice) -> some View {
+        if let logo = Self.loadFreeFireLogo(for: game) {
+            Image(uiImage: logo)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 34, height: 34)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.30), lineWidth: 0.7)
+                )
+        } else {
+            Image(systemName: game.symbol)
+                .font(.system(size: 17, weight: .black))
+                .foregroundStyle(AppTheme.accent)
+                .frame(width: 34, height: 34)
+        }
+    }
+
+    private static func loadFreeFireLogo(for game: GameChoice) -> UIImage? {
+        let candidates: [(String, String)] = game == .freeFireNormal
+            ? [("freefire", "jpeg"), ("freefire", "png"), ("freefiremax", "jpeg")]
+            : [("freefiremax", "jpeg"), ("freefiremax", "png"), ("freefire", "jpeg")]
+        for (name, ext) in candidates {
+            if let url = Bundle.main.url(forResource: name, withExtension: ext),
+               let image = UIImage(contentsOfFile: url.path) {
+                return image
+            }
+        }
+        return nil
+    }
+
     // MARK: - Feature list for the selected game
 
     @ViewBuilder
     private var categoryContent: some View {
         let list = remotePatches(in: selectedTab.patchCategory, for: selectedGame)
 
-        if list.isEmpty && remote.isLoading {
-            ProgressView()
-                .padding(.vertical, 44)
-        } else if list.isEmpty {
-            emptyCategoryCard
-        } else {
-            VStack(spacing: 10) {
-                ForEach(list) { patch in
-                    PanelPatchRow(
-                        patch: PanelPatch(
-                            id: patch.id,
-                            name: patch.name,
-                            subtitle: patch.displaySubtitle,
-                            icon: patch.icon ?? "",
-                            section: selectedTab.patchCategory,
-                            remotePatch: patch,
-                            localItem: remote.installedItem(for: patch, in: store.items)
-                        )
-                    )
-                }
+        VStack(spacing: 12) {
+            // Free Fire option: shown at the top of every feature section for both Normal and Max.
+            gameToggle
 
-                if let error = remote.lastError {
-                    Text("Could not refresh features: \(error)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, 4)
+            if list.isEmpty && remote.isLoading {
+                ProgressView()
+                    .padding(.vertical, 34)
+            } else if list.isEmpty {
+                emptyCategoryCard
+            } else {
+                VStack(spacing: 10) {
+                    ForEach(list) { patch in
+                        PanelPatchRow(
+                            patch: PanelPatch(
+                                id: patch.id,
+                                name: patch.name,
+                                subtitle: patch.displaySubtitle,
+                                icon: patch.icon ?? "",
+                                section: selectedTab.patchCategory,
+                                remotePatch: patch,
+                                localItem: remote.installedItem(for: patch, in: store.items)
+                            )
+                        )
+                    }
+
+                    if let error = remote.lastError {
+                        Text("Could not refresh features: \(error)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 4)
+                    }
                 }
             }
         }
@@ -382,7 +426,7 @@ struct PatchProjectsView: View {
                     .font(.system(size: 11, weight: .heavy, design: .rounded))
                     .kerning(1.0)
                     .foregroundStyle(AppTheme.accentSecondary)
-                Text(appVersionText)
+                Text("MRCY EXTERNAL")
                     .font(.system(size: 18, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
             }
@@ -391,13 +435,7 @@ struct PatchProjectsView: View {
         }
         .appCard(padding: 12)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("Developer Version " + appVersionText))
-    }
-
-    private var appVersionText: String {
-        let short = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.2.10"
-        let build = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "0"
-        return "v\(short) (build \(build))"
+        .accessibilityLabel(Text("Developer Version MRCY External"))
     }
 
     private var officialChannelCard: some View {
