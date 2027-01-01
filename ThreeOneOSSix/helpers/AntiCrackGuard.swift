@@ -25,7 +25,7 @@ enum AntiCrackGuard {
     private static let suspiciousImageFragments: [String] = [
         "substrate", "substitute", "frida", "cycript", "sslkillswitch",
         "liberty", "choicy", "tweakinject", "flexloader", "hookkit",
-        "ellekit", "dopamine", "fridagadget", "gadget"
+        "ellekit", "dopamine", "fridagadget", "gadget", "flex", "libhooker", "tweakloader"
     ]
 
     /// Dynamic linker injection / hooking environment variables.
