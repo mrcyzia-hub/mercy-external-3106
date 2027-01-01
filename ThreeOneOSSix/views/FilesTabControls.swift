@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct FilesTabToolbarButton: View {
     @Environment(\.appLanguage) private var language
     @Binding var session: FilesTabSession
@@ -19,6 +20,7 @@ struct FilesTabToolbarButton: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct FilesTabStrip: View {
     @Environment(\.appLanguage) private var language
     @Binding var session: FilesTabSession

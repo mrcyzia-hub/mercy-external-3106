@@ -6,6 +6,7 @@ import SwiftUI
 /// get container access on iOS 17/18, so if it has not run, every file feature
 /// below is inert. Making that state visible is the whole point of moving the
 /// chain out of launch.
+@available(iOS 16.0, *)
 struct UnlockBanner: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var appState: AppState

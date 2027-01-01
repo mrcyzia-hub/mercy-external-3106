@@ -263,7 +263,8 @@ struct PatchProjectsView: View {
                                 lineWidth: selected ? 1.6 : 1.0
                             )
                     )
-                    .shadow(color: Color.white.opacity(selected ? 0.22 : 0.04), radius: selected ? 14 : 5, x: 0, y: 3)`n                    .shadow(color: AppTheme.accentHot.opacity(selected ? 0.34 : 0.0), radius: selected ? 16 : 0, x: 0, y: 4)
+                    .shadow(color: Color.white.opacity(selected ? 0.22 : 0.04), radius: selected ? 14 : 5, x: 0, y: 3)
+                    .shadow(color: AppTheme.accentHot.opacity(selected ? 0.34 : 0.0), radius: selected ? 16 : 0, x: 0, y: 4)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("\(game.shortTitle) features"))
@@ -1075,17 +1076,25 @@ private struct PatchProjectDetailView: View {
                                 Text("\(project.directories.count)")
                             }
                             if let workspaceURL = item.workspaceURL {
-                                NavigationLink {
-                                    FileBrowserView(
-                                        containerPath: workspaceURL.path,
-                                        title: project.name,
-                                        bundleID: nil
-                                    )
-                                } label: {
+                                if #available(iOS 16.0, *) {
+                                    NavigationLink {
+                                        FileBrowserView(
+                                            containerPath: workspaceURL.path,
+                                            title: project.name,
+                                            bundleID: nil
+                                        )
+                                    } label: {
+                                        Label(
+                                            language.text("patch.open_workspace"),
+                                            systemImage: "folder"
+                                        )
+                                    }
+                                } else {
                                     Label(
                                         language.text("patch.open_workspace"),
                                         systemImage: "folder"
                                     )
+                                    .foregroundStyle(.secondary)
                                 }
                             }
                         } header: {

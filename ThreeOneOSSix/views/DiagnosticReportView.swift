@@ -4,6 +4,7 @@ import SwiftUI
 /// presents it through the shared paginated reader. Long-operation screens
 /// (migration progress/resume) push this with their own sections; the log
 /// viewer links to it for the full session report.
+@available(iOS 16.0, *)
 struct DiagnosticReportView: View {
     var titleKey: String = "diagnostics.title"
     /// Ordered sections: (heading, body). Heading is appended as "── … ──".

@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
 /// iOS 15 compatible replacements for the small set of iOS 16+ SwiftUI APIs
 /// used by the MRCY External panel UI. On iOS 16+ every wrapper forwards to
@@ -85,3 +87,71 @@ extension View {
         }
     }
 }
+
+// MARK: - Document picker (iOS 14+ API; kept outside the iOS 16-only legacy screens)
+struct FileDocumentPicker: UIViewControllerRepresentable {
+    let allowedContentTypes: [UTType]
+    let copiesSelectedDocument: Bool
+    let allowsMultipleSelection: Bool
+    let onSelection: (Result<[URL], Error>) -> Void
+    let onCancel: () -> Void
+
+    init(
+        allowedContentTypes: [UTType] = ReplacementPickerPolicy.allowedContentTypes,
+        copiesSelectedDocument: Bool = ReplacementPickerPolicy.copiesSelectedDocument,
+        allowsMultipleSelection: Bool,
+        onSelection: @escaping (Result<[URL], Error>) -> Void,
+        onCancel: @escaping () -> Void
+    ) {
+        self.allowedContentTypes = allowedContentTypes
+        self.copiesSelectedDocument = copiesSelectedDocument
+        self.allowsMultipleSelection = allowsMultipleSelection
+        self.onSelection = onSelection
+        self.onCancel = onCancel
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onSelection: onSelection, onCancel: onCancel)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(
+            forOpeningContentTypes: allowedContentTypes,
+            asCopy: copiesSelectedDocument
+        )
+        picker.delegate = context.coordinator
+        picker.allowsMultipleSelection = allowsMultipleSelection
+        picker.shouldShowFileExtensions = true
+        return picker
+    }
+
+    func updateUIViewController(
+        _ uiViewController: UIDocumentPickerViewController,
+        context: Context
+    ) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let onSelection: (Result<[URL], Error>) -> Void
+        private let onCancel: () -> Void
+
+        init(
+            onSelection: @escaping (Result<[URL], Error>) -> Void,
+            onCancel: @escaping () -> Void
+        ) {
+            self.onSelection = onSelection
+            self.onCancel = onCancel
+        }
+
+        func documentPicker(
+            _ controller: UIDocumentPickerViewController,
+            didPickDocumentsAt urls: [URL]
+        ) {
+            onSelection(.success(urls))
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onCancel()
+        }
+    }
+}
+

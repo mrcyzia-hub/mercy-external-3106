@@ -6,6 +6,7 @@ import SwiftUI
 /// white rounded cards per category with the section title OUTSIDE the card.
 /// Toggle rows have three shapes: plain, ⓘ-explained, and LOCKED (natively
 /// on / factory-protected — tinted but disabled with an explanatory line).
+@available(iOS 16.0, *)
 struct GestaltCardsView: View {
     @Environment(\.appLanguage) private var language
 
@@ -850,6 +851,7 @@ struct GestaltCardsView: View {
     }
 }
 
+@available(iOS 16.0, *)
 enum CardsAlert: Identifiable {
     case message(String)
 
