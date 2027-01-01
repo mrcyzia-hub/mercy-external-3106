@@ -118,11 +118,7 @@ enum ExploitSupportPolicy {
     static func supportsWorseQuery(major: Int, minor: Int, patch: Int, build: String = "") -> Bool {
         guard minor >= 0, patch >= 0 else { return false }
         if major == 26 {
-            // 26.7-26.7.2 verified; 26.6.2+ is routed here too once the bad_query
-            // window (26.0-26.6.1) ends, so no 26.x build is left unsupported.
-            if minor == 7 { return patch <= 2 }
-            if minor == 6 { return patch >= 2 }
-            return false
+            return minor == 7 && patch <= 2
         }
         if major == 27 {
             if minor <= 2 {
