@@ -375,7 +375,7 @@ struct MRCYBrandLogo: View {
                         )
                     )
                     .shadow(color: AppTheme.accent.opacity(0.8), radius: size * 0.06)
-                Text("M")
+                Text("Z")
                     .font(.system(size: size * 0.42, weight: .black, design: .rounded))
                     .italic()
                     .foregroundStyle(AppTheme.metalGradient)
@@ -408,7 +408,7 @@ struct MRCYLogoMark: View {
                 )
             Circle()
                 .strokeBorder(AppTheme.brandGradient, lineWidth: max(1.8, size * 0.06))
-            Text("M")
+            Text("Z")
                 .font(.system(size: size * 0.6, weight: .black, design: .rounded))
                 .foregroundStyle(
                     LinearGradient(

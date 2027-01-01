@@ -233,7 +233,7 @@ struct KeyGateView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     VStack(spacing: 4) {
-                        Text("MRCY")
+                        Text("ZYVEX")
                             .font(.system(size: 54, weight: .black, design: .rounded))
                             .italic()
                             .kerning(2)
@@ -258,7 +258,7 @@ struct KeyGateView: View {
                                 .foregroundStyle(.white)
                         }
 
-                        Text("Enter your license key to unlock MRCY External.")
+                        Text("Enter your license key to unlock ZYVEX EXTERNAL.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -318,7 +318,7 @@ struct KeyGateView: View {
                     .appCard(padding: 18)
                     .padding(.horizontal, 20)
 
-                    Text("MRCY EXTERNAL • DUAL PURPOSE")
+                    Text("ZYVEX EXTERNAL • DUAL PURPOSE")
                         .font(.system(size: 10, weight: .bold, design: .rounded))
                         .kerning(1.6)
                         .foregroundStyle(.white.opacity(0.35))

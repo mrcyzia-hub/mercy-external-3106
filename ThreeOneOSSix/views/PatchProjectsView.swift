@@ -127,7 +127,7 @@ struct PatchProjectsView: View {
                             categoryContent
                         }
 
-                        Text("DUAL PURPOSE • MRCY EXTERNAL")
+                        Text("DUAL PURPOSE • ZYVEX EXTERNAL")
                             .font(.system(size: 10, weight: .bold, design: .rounded))
                             .kerning(1.6)
                             .foregroundStyle(.white.opacity(0.32))
@@ -156,7 +156,7 @@ struct PatchProjectsView: View {
             .alert("Developer Version", isPresented: $showDeveloperInfo) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("MRCY External — Official Build\nDeveloper: MRCY\nDual Purpose VIP Panel\nManaged through the official Admin Dashboard.")
+                Text("ZYVEX EXTERNAL — Official Build\nDeveloper: ZYVEX\nDual Purpose VIP Panel\nManaged through the official Admin Dashboard.")
             }
         }
     }
@@ -168,7 +168,7 @@ struct PatchProjectsView: View {
             HStack(spacing: 14) {
                 MRCYBrandLogo(size: 64)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("MRCY")
+                    Text("ZYVEX")
                         .font(.system(size: 42, weight: .black, design: .rounded))
                         .italic()
                         .kerning(2)
@@ -195,7 +195,7 @@ struct PatchProjectsView: View {
         }
         .padding(.top, 2)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("MRCY External"))
+        .accessibilityLabel(Text("ZYVEX EXTERNAL"))
     }
 
     // MARK: - Game toggle (FF Normal / FF Max)
@@ -379,11 +379,11 @@ struct PatchProjectsView: View {
             AppRowIcon(systemName: "hammer.fill", symbolSize: 19, frameSize: 48)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("DEVELOPER VERSION")
+                Text("DEVELOPER")
                     .font(.system(size: 11, weight: .heavy, design: .rounded))
                     .kerning(1.0)
                     .foregroundStyle(AppTheme.accentSecondary)
-                Text("MRCY EXTERNAL")
+                Text("ZYVEX EXTERNAL")
                     .font(.system(size: 18, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
             }
@@ -392,7 +392,7 @@ struct PatchProjectsView: View {
         }
         .appCard(padding: 12)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("Developer Version MRCY External"))
+        .accessibilityLabel(Text("Developer ZYVEX EXTERNAL"))
     }
 
     private var officialChannelCard: some View {

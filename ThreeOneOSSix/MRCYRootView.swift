@@ -53,8 +53,8 @@ struct MRCYRootView: View {
         }
         .alert(item: $updateNotice) { notice in
             let message = notice.notes.isEmpty
-                ? "Demon External \(notice.version) is available."
-                : "Demon External \(notice.version) is available.\n\(notice.notes)"
+                ? "ZYVEX EXTERNAL \(notice.version) is available."
+                : "ZYVEX EXTERNAL \(notice.version) is available.\n\(notice.notes)"
             if notice.required {
                 return Alert(
                     title: Text("Update Required"),

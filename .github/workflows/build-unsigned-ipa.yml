@@ -43,12 +43,12 @@ jobs:
 
           # Single deliverable: 3105 MRCY External (3105 bundle id, /e/3105 panel)
           rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName MRCY External" Payload/3106.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName ZYVEX EXTERNAL" Payload/3106.app/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.apple.mobile.MobileHouseArrest" Payload/3106.app/Info.plist
           /usr/libexec/PlistBuddy -c "Set :MercyBackendURL https://72-60-196-21.sslip.io/e/3105" Payload/3106.app/Info.plist
-          zip -qry "3105-MRCY-External.ipa" Payload
+          zip -qry "ZYVEX-EXTERNAL.ipa" Payload
 
-          shasum -a 256 "3105-MRCY-External.ipa"
+          shasum -a 256 "ZYVEX-EXTERNAL.ipa"
           echo "IPA_VERSION=${VERSION}" >> "$GITHUB_ENV"
           echo "IPA_BUILD=${BUILD}" >> "$GITHUB_ENV"
 
@@ -76,6 +76,6 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mrcy-3105-unsigned-ipa
+          name: zyvex-3105-unsigned-ipa
           path: |
-            3105-MRCY-External.ipa
+            ZYVEX-EXTERNAL.ipa
