@@ -383,8 +383,8 @@ struct PatchProjectsView: View {
                     .font(.system(size: 11, weight: .heavy, design: .rounded))
                     .kerning(1.0)
                     .foregroundStyle(AppTheme.accentSecondary)
-                Text("ZYVEX EXTERNAL")
-                    .font(.system(size: 18, weight: .heavy, design: .rounded))
+                Text("MRCY")
+                    .font(.system(size: 16, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
             }
 
@@ -392,7 +392,7 @@ struct PatchProjectsView: View {
         }
         .appCard(padding: 12)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("Developer ZYVEX EXTERNAL"))
+        .accessibilityLabel(Text("Developer MRCY"))
     }
 
     private var officialChannelCard: some View {
