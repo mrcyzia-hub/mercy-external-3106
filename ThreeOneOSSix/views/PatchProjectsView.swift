@@ -119,7 +119,7 @@ struct PatchProjectsView: View {
                             categoryContent
                         }
 
-                        Text("DUAL PURPOSE • MRCY EXTERNAL")
+                        Text("DUAL PURPOSE • DEMON EXTERNAL")
                             .font(.system(size: 10, weight: .bold, design: .rounded))
                             .kerning(1.6)
                             .foregroundStyle(.white.opacity(0.32))
@@ -160,7 +160,7 @@ struct PatchProjectsView: View {
             HStack(spacing: 14) {
                 MRCYBrandLogo(size: 64)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("MRCY")
+                    Text("DEMON")
                         .font(.system(size: 42, weight: .black, design: .rounded))
                         .italic()
                         .kerning(2)
@@ -177,7 +177,7 @@ struct PatchProjectsView: View {
             Rectangle()
                 .fill(
                     LinearGradient(
-                        colors: [Color.clear, AppTheme.accent.opacity(0.55), Color.clear],
+                        colors: [Color.clear, AppTheme.accentHot.opacity(0.65), Color.clear],
                         startPoint: .leading,
                         endPoint: .trailing
                     )
@@ -187,7 +187,7 @@ struct PatchProjectsView: View {
         }
         .padding(.top, 2)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("MRCY External"))
+        .accessibilityLabel(Text("Demon External"))
     }
 
     // MARK: - Game toggle (FF Normal / FF Max)
@@ -263,7 +263,7 @@ struct PatchProjectsView: View {
                                 lineWidth: selected ? 1.6 : 1.0
                             )
                     )
-                    .shadow(color: Color.white.opacity(selected ? 0.22 : 0.05), radius: selected ? 14 : 5, x: 0, y: 3)
+                    .shadow(color: Color.white.opacity(selected ? 0.22 : 0.04), radius: selected ? 14 : 5, x: 0, y: 3)`n                    .shadow(color: AppTheme.accentHot.opacity(selected ? 0.34 : 0.0), radius: selected ? 16 : 0, x: 0, y: 4)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("\(game.shortTitle) features"))
@@ -326,7 +326,7 @@ struct PatchProjectsView: View {
                     .font(.system(.subheadline, design: .rounded).weight(.bold))
             }
             .buttonStyle(.borderedProminent)
-            .tint(AppTheme.accent)
+            .tint(AppTheme.accentHot)
         }
         .frame(maxWidth: .infinity)
         .appCard(padding: 22)
@@ -348,14 +348,14 @@ struct PatchProjectsView: View {
                     .frame(width: 48, height: 48)
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("OFFICIAL GROUP")
+                        Text("COMMUNITY")
                             .font(.system(size: 11, weight: .heavy, design: .rounded))
                             .kerning(1.0)
                             .foregroundStyle(AppTheme.accentSecondary)
                         Text("WhatsApp Official Group")
                             .font(.system(size: 16, weight: .heavy, design: .rounded))
                             .foregroundStyle(.white)
-                        Text("Tap to join the official group")
+                        Text("Tap to join the official community")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -388,14 +388,14 @@ struct PatchProjectsView: View {
                     AppRowIcon(systemName: "hammer.fill", symbolSize: 19, frameSize: 48)
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("DEVELOPER")
+                        Text("PRIVATE BUILD")
                             .font(.system(size: 11, weight: .heavy, design: .rounded))
                             .kerning(1.0)
                             .foregroundStyle(AppTheme.accentSecondary)
                         Text("Developer Version")
                             .font(.system(size: 16, weight: .heavy, design: .rounded))
                             .foregroundStyle(.white)
-                        Text("MRCY External — Official Build • v2.0")
+                        Text("Demon External — Official Build • v2.0")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -432,17 +432,17 @@ struct PatchProjectsView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.65)
                     }
-                    .foregroundStyle(selectedTab == tab ? AppTheme.accent : Color.white.opacity(0.68))
+                    .foregroundStyle(selectedTab == tab ? Color.black.opacity(0.86) : Color.white.opacity(0.62))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
                     .background(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(selectedTab == tab ? AppTheme.accent.opacity(0.16) : Color.clear)
+                            .fill(selectedTab == tab ? AnyShapeStyle(AppTheme.pillGradient) : AnyShapeStyle(Color.clear))
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .strokeBorder(
-                                selectedTab == tab ? AppTheme.accent.opacity(0.55) : Color.clear,
+                                selectedTab == tab ? Color.white.opacity(0.80) : Color.clear,
                                 lineWidth: 1
                             )
                     )
@@ -463,7 +463,7 @@ struct PatchProjectsView: View {
                         .strokeBorder(AppTheme.accent.opacity(0.42), lineWidth: 1.2)
                 )
                 .shadow(color: Color.black.opacity(0.7), radius: 16, x: 0, y: 6)
-                .shadow(color: AppTheme.accent.opacity(0.28), radius: 14, x: 0, y: 0)
+                .shadow(color: AppTheme.accentHot.opacity(0.28), radius: 14, x: 0, y: 0)
         )
         .padding(.horizontal, 12)
         .padding(.bottom, 2)
@@ -626,7 +626,7 @@ private struct PanelPatchRow: View {
             Text(isOn ? "ON" : "OFF")
                 .font(.system(size: 11, weight: .heavy, design: .rounded))
                 .kerning(0.4)
-                .foregroundStyle(isOn ? AppTheme.accent : Color.white.opacity(0.55))
+                .foregroundStyle(isOn ? AppTheme.accentHot : Color.white.opacity(0.52))
                 .frame(width: 26, alignment: .trailing)
 
             Toggle("", isOn: toggleBinding)
@@ -816,8 +816,8 @@ struct MercySwitchStyle: ToggleStyle {
                 Capsule()
                     .fill(
                         configuration.isOn
-                            ? AnyShapeStyle(Color(red: 0.36, green: 0.36, blue: 0.40))
-                            : AnyShapeStyle(Color(red: 0.17, green: 0.17, blue: 0.19))
+                            ? AnyShapeStyle(LinearGradient(colors: [Color(red: 1.00, green: 0.32, blue: 0.38), Color(red: 0.72, green: 0.06, blue: 0.18)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            : AnyShapeStyle(Color(red: 0.15, green: 0.15, blue: 0.18))
                     )
                     .overlay(
                         Capsule().strokeBorder(
@@ -826,7 +826,7 @@ struct MercySwitchStyle: ToggleStyle {
                         )
                     )
                     .frame(width: 56, height: 30)
-                    .shadow(color: Color.white.opacity(configuration.isOn ? 0.20 : 0.06), radius: 7)
+                    .shadow(color: AppTheme.accentHot.opacity(configuration.isOn ? 0.55 : 0.05), radius: configuration.isOn ? 9 : 5)
 
                 Circle()
                     .fill(Color.white)
@@ -1001,7 +1001,7 @@ private struct PatchProjectDetailView: View {
                             }
                             Toggle("", isOn: toggleBinding)
                                 .labelsHidden()
-                                .toggleStyle(SwitchToggleStyle(tint: AppTheme.accent))
+                                .toggleStyle(SwitchToggleStyle(tint: AppTheme.accentHot))
                                 .disabled(isWorking)
                                 .accessibilityLabel(language.text("patch.toggle.on_title"))
                         }

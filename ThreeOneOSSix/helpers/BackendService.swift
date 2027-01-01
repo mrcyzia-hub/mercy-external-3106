@@ -51,7 +51,7 @@ enum BackendConfig {
     }
 }
 
-/// License Key System client — talks to the MRCY backend.
+/// License Key System client â€” talks to the MRCY backend.
 @MainActor
 final class LicenseManager: ObservableObject {
     enum State: Equatable {
@@ -173,7 +173,7 @@ struct KeyGateView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     VStack(spacing: 4) {
-                        Text("MRCY")
+                        Text("DEMON")
                             .font(.system(size: 54, weight: .black, design: .rounded))
                             .italic()
                             .kerning(2)
@@ -235,21 +235,21 @@ struct KeyGateView: View {
                         Button(action: activate) {
                             ZStack {
                                 if license.isBusy {
-                                    ProgressView().tint(.white)
+                                    ProgressView().tint(Color(red: 0.08, green: 0.08, blue: 0.10))
                                 } else {
                                     Text("ACTIVATE")
                                         .font(.system(size: 15, weight: .heavy, design: .rounded))
                                         .kerning(1.6)
                                 }
                             }
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color(red: 0.08, green: 0.08, blue: 0.10))
                             .frame(maxWidth: .infinity)
                             .frame(height: 48)
                             .background(
                                 RoundedRectangle(cornerRadius: 15, style: .continuous)
                                     .fill(AppTheme.pillGradient)
                             )
-                            .shadow(color: AppTheme.accent.opacity(0.55), radius: 12, x: 0, y: 4)
+                            .shadow(color: AppTheme.accentHot.opacity(0.50), radius: 12, x: 0, y: 4)
                         }
                         .buttonStyle(.plain)
                         .disabled(license.isBusy || keyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -258,7 +258,7 @@ struct KeyGateView: View {
                     .appCard(padding: 18)
                     .padding(.horizontal, 20)
 
-                    Text("MRCY EXTERNAL • DUAL PURPOSE")
+                    Text("DEMON EXTERNAL â€¢ DUAL PURPOSE")
                         .font(.system(size: 10, weight: .bold, design: .rounded))
                         .kerning(1.6)
                         .foregroundStyle(.white.opacity(0.35))
