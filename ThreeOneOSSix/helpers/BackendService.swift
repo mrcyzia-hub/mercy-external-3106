@@ -263,7 +263,7 @@ struct KeyGateView: View {
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
 
-                        TextField("MRCY-XXXX-XXXX-XXXX", text: $keyText)
+                        TextField("XXXX-XXXX-XXXX-XXXX", text: $keyText)
                             .font(.system(size: 16, weight: .bold, design: .monospaced))
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
