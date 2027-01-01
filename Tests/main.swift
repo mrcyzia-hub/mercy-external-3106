@@ -884,8 +884,8 @@ do {
            "policy: 27.3 beta 1 verified & supported")
     expectFalse(ExploitSupportPolicy.supportsWorseQuery(major: 27, minor: 3, patch: 0, build: "24C5049d"),
                 "policy: 27.3 beta 2 blocked after Apple patch")
-    expectFalse(ExploitSupportPolicy.isSupported(major: 27, minor: 3, patch: 0, build: "24C5049d"),
-                "policy: 27.3 beta 2 not supported, no experimental fallback")
+    expect(ExploitSupportPolicy.isSupported(major: 27, minor: 3, patch: 0, build: "24C5049d"),
+           "policy: 27.3 beta 2 reaches attempt tier (probe verified)")
     expectFalse(ExploitSupportPolicy.supportsWorseQuery(major: 26, minor: 7, patch: 3),
                 "policy: 26.7.3 beyond worse_query ceiling")
     expect(ExploitSupportPolicy.supportsBadQuery(major: 26, minor: 6, patch: 1),
