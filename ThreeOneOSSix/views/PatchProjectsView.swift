@@ -932,7 +932,7 @@ private struct PanelPatchRow: View {
             } catch let error as PatchPackageError {
                 finishFailure(errorKey(for: error), errorArgument(for: error))
             } catch {
-                finishFailure("patch.error.apply", nil)
+                finishFailure("patch.error.apply", nil, detail: (error as NSError).localizedDescription)
             }
         }
     }
@@ -955,7 +955,7 @@ private struct PanelPatchRow: View {
             } catch let error as PatchPackageError {
                 finishFailure(errorKey(for: error), errorArgument(for: error))
             } catch {
-                finishFailure("patch.error.apply", nil)
+                finishFailure("patch.error.apply", nil, detail: (error as NSError).localizedDescription)
             }
         }
     }
@@ -1006,24 +1006,31 @@ private struct PanelPatchRow: View {
                 isWorking = false
                 statusText = nil
                 refreshState()
-                reportError("patch.error.restore", nil)
+                reportError("patch.error.restore", nil, detail: (error as NSError).localizedDescription)
             }
         }
     }
 
-    private func finishFailure(_ messageKey: String, _ argument: String?) {
+    private func finishFailure(_ messageKey: String, _ argument: String?, detail: String? = nil) {
         isWorking = false
         statusText = nil
         refreshState()
-        reportError(messageKey, argument)
+        reportError(messageKey, argument, detail: detail)
     }
 
-    private func reportError(_ messageKey: String, _ argument: String?) {
-        let message: String
+    private func reportError(_ messageKey: String, _ argument: String?, detail: String? = nil) {
+        var message: String
         if let argument, !argument.isEmpty {
             message = language.text(messageKey, argument)
         } else {
             message = language.text(messageKey)
+        }
+        if messageKey == "patch.error.apply" || messageKey == "patch.error.restore" {
+            let extra = (detail ?? PatchTransactionDiagnostics.lastDetail)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !extra.isEmpty {
+                message += "\n(" + extra.prefix(220) + ")"
+            }
         }
         onError(message)
     }
@@ -1552,12 +1559,12 @@ private struct PatchProjectDetailView: View {
             } catch let error as PatchPackageError {
                 await MainActor.run {
                     isWorking = false
-                    setDetailError(privateErrorKey(for: error), privateErrorArgument(for: error))
+                    setDetailError(privateErrorKey(for: error), privateErrorArgument(for: error), detail: (error as NSError).localizedDescription)
                 }
             } catch {
                 await MainActor.run {
                     isWorking = false
-                    setDetailError("patch.error.apply", nil)
+                    setDetailError("patch.error.apply", nil, detail: (error as NSError).localizedDescription)
                 }
             }
         }
@@ -1580,7 +1587,7 @@ private struct PatchProjectDetailView: View {
             } catch let error as PatchPackageError {
                 await MainActor.run {
                     isWorking = false
-                    setDetailError(privateErrorKey(for: error), privateErrorArgument(for: error))
+                    setDetailError(privateErrorKey(for: error), privateErrorArgument(for: error), detail: (error as NSError).localizedDescription)
                 }
             } catch {
                 await MainActor.run {
@@ -1591,12 +1598,21 @@ private struct PatchProjectDetailView: View {
         }
     }
 
-    private func setDetailError(_ key: String, _ argument: String?) {
+    private func setDetailError(_ key: String, _ argument: String?, detail: String? = nil) {
+        var message: String
         if let argument, !argument.isEmpty {
-            detailError = language.text(key, argument)
+            message = language.text(key, argument)
         } else {
-            detailError = language.text(key)
+            message = language.text(key)
         }
+        if key == "patch.error.apply" || key == "patch.error.restore" {
+            let extra = (detail ?? PatchTransactionDiagnostics.lastDetail)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !extra.isEmpty {
+                message += "\n(" + extra.prefix(220) + ")"
+            }
+        }
+        detailError = message
     }
 
     private var changedRestoreMessage: String {
@@ -1645,12 +1661,12 @@ private struct PatchProjectDetailView: View {
             } catch let error as PatchPackageError {
                 await MainActor.run {
                     isWorking = false
-                    setDetailError(privateErrorKey(for: error), privateErrorArgument(for: error))
+                    setDetailError(privateErrorKey(for: error), privateErrorArgument(for: error), detail: (error as NSError).localizedDescription)
                 }
             } catch {
                 await MainActor.run {
                     isWorking = false
-                    setDetailError("patch.error.restore", nil)
+                    setDetailError("patch.error.restore", nil, detail: (error as NSError).localizedDescription)
                 }
             }
         }
@@ -1675,12 +1691,12 @@ private struct PatchProjectDetailView: View {
             } catch let error as PatchPackageError {
                 await MainActor.run {
                     isWorking = false
-                    setDetailError(privateErrorKey(for: error), privateErrorArgument(for: error))
+                    setDetailError(privateErrorKey(for: error), privateErrorArgument(for: error), detail: (error as NSError).localizedDescription)
                 }
             } catch {
                 await MainActor.run {
                     isWorking = false
-                    setDetailError("patch.error.restore", nil)
+                    setDetailError("patch.error.restore", nil, detail: (error as NSError).localizedDescription)
                 }
             }
         }

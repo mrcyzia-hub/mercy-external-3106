@@ -2,6 +2,24 @@ import CryptoKit
 import Darwin
 import Foundation
 
+/// Last low-level apply failure detail (surfaced in the panel's inline red error for diagnostics).
+enum PatchTransactionDiagnostics {
+    private static let lock = NSLock()
+    private static var stored = ""
+
+    static var lastDetail: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return stored
+    }
+
+    static func set(_ detail: String) {
+        lock.lock()
+        stored = detail
+        lock.unlock()
+    }
+}
+
 struct PatchTransactionReceipt: Equatable, Identifiable {
     let id: UUID
     let projectID: UUID
@@ -203,6 +221,7 @@ enum PatchTransaction {
         do {
             try fileManager.createDirectory(at: transactionDirectory, withIntermediateDirectories: true)
         } catch {
+            PatchTransactionDiagnostics.set("tx-dir: \(error.localizedDescription)")
             throw PatchPackageError.applyFailed
         }
 
@@ -237,6 +256,7 @@ enum PatchTransaction {
                     try resolved.rule.replacementData.write(to: appliedURL, options: .atomic)
                     let appliedSize = (try? appliedURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1
                     guard appliedSize == resolved.rule.replacementData.count else {
+                        PatchTransactionDiagnostics.set("applied-size: \(appliedSize) vs \(resolved.rule.replacementData.count)")
                         throw PatchPackageError.applyFailed
                     }
                 }
@@ -255,6 +275,7 @@ enum PatchTransaction {
         } catch let error as PatchPackageError {
             throw error
         } catch {
+            PatchTransactionDiagnostics.set("prepare: \(error.localizedDescription)")
             throw PatchPackageError.applyFailed
         }
 
@@ -271,6 +292,7 @@ enum PatchTransaction {
         do {
             try writeJournal(journal, to: journalURL)
         } catch {
+            PatchTransactionDiagnostics.set("journal: \(error.localizedDescription)")
             throw PatchPackageError.applyFailed
         }
 
@@ -293,6 +315,7 @@ enum PatchTransaction {
                 )
             }
             for (index, resolved) in resolvedRules.enumerated() {
+                PatchTransactionDiagnostics.set("write: \(resolved.rule.bundleID)/\(resolved.rule.relativePath)")
                 try beforeWrite?(index)
                 let parentGrant = ContainerStore.grantContainerAccess(
                     resolved.target.deletingLastPathComponent().path
@@ -343,6 +366,7 @@ enum PatchTransaction {
                     )
                 }
                 guard try digestFile(resolved.target) == records[index].replacementDigest else {
+                    PatchTransactionDiagnostics.set("verify: digest mismatch at \(resolved.rule.bundleID)/\(resolved.rule.relativePath)")
                     throw PatchPackageError.applyFailed
                 }
                 if let appliedStat = PatchFileDigestCache.statInfo(resolved.target) {
@@ -366,6 +390,12 @@ enum PatchTransaction {
                 journalURL: journalURL
             )
         } catch {
+            let previous = PatchTransactionDiagnostics.lastDetail
+            let caught = error as NSError
+            if !(error is PatchPackageError && previous.hasPrefix("verify:")) {
+                let stage = previous.hasPrefix("write: ") ? previous : "write: ?"
+                PatchTransactionDiagnostics.set("\(stage) — \(caught.localizedDescription) [\(caught.domain) \(caught.code)]")
+            }
             do {
                 try restoreRecords(
                     records,
@@ -957,6 +987,7 @@ enum PatchTransaction {
             cursor.appendPathComponent(component, isDirectory: true)
             guard fileManager.fileExists(atPath: cursor.path) else {
                 if allowMissingParents { break }
+                PatchTransactionDiagnostics.set("validate: missing parent \(cursor.path)")
                 throw PatchPackageError.applyFailed
             }
             let values = try cursor.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
@@ -964,6 +995,7 @@ enum PatchTransaction {
                 throw PatchPackageError.symbolicLinkUnsupported
             }
             guard values.isDirectory == true else {
+                PatchTransactionDiagnostics.set("validate: not a directory \(cursor.path)")
                 throw PatchPackageError.applyFailed
             }
         }
@@ -973,6 +1005,7 @@ enum PatchTransaction {
                 throw PatchPackageError.symbolicLinkUnsupported
             }
             guard values.isDirectory != true else {
+                PatchTransactionDiagnostics.set("validate: target is a directory \(target.path)")
                 throw PatchPackageError.applyFailed
             }
         }
@@ -995,12 +1028,14 @@ enum PatchTransaction {
                 throw PatchPackageError.symbolicLinkUnsupported
             }
             guard values.isDirectory == true else {
+                PatchTransactionDiagnostics.set("validate-dir: not a directory \(cursor.path)")
                 throw PatchPackageError.applyFailed
             }
         }
         if fileManager.fileExists(atPath: target.path) {
             let values = try target.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
             guard values.isSymbolicLink != true, values.isDirectory == true else {
+                PatchTransactionDiagnostics.set("validate-dir: target \(target.path)")
                 throw PatchPackageError.applyFailed
             }
         }
