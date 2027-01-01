@@ -200,7 +200,7 @@ struct PatchProjectsView: View {
 
     // MARK: - Game toggle (FF Normal / FF Max)
 
-    // MARK: - Free Fire option (game logo + MERCY branding + FF Normal / FF Max)
+    // MARK: - Free Fire selection (Free Fire Normal / Free Fire Max)
 
     private var gameToggle: some View {
         HStack(spacing: 12) {
@@ -209,115 +209,72 @@ struct PatchProjectsView: View {
                 Button {
                     selectedGame = game
                 } label: {
-                    VStack(spacing: 4) {
-                        freeFireGameLogo(for: game)
-                            .frame(width: 34, height: 34)
-
-                        Text("MERCY")
-                            .font(.system(size: 11, weight: .heavy, design: .rounded))
-                            .kerning(1.8)
-                            .foregroundStyle(selected ? Color.black.opacity(0.78) : AppTheme.accentSecondary)
-
-                        Text(game.shortTitle)
-                            .font(.system(size: 15, weight: .heavy, design: .rounded))
-                            .kerning(0.6)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .foregroundStyle(selected ? Color.black.opacity(0.92) : Color.white.opacity(0.9))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 92)
-                    .background(
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(
-                                    selected
-                                        ? AnyShapeStyle(
-                                            LinearGradient(
-                                                colors: [
-                                                    Color(red: 0.96, green: 0.96, blue: 0.98),
-                                                    Color(red: 0.72, green: 0.72, blue: 0.76)
-                                                ],
-                                                startPoint: .top,
-                                                endPoint: .bottom
-                                            )
-                                        )
-                                        : AnyShapeStyle(
-                                            LinearGradient(
-                                                colors: [
-                                                    Color(red: 0.15, green: 0.15, blue: 0.165),
-                                                    Color(red: 0.075, green: 0.075, blue: 0.085)
-                                                ],
-                                                startPoint: .top,
-                                                endPoint: .bottom
-                                            )
-                                        )
-                                )
-                            if selected {
+                    Text(game == .freeFireNormal ? "Free Fire Normal" : "Free Fire Max")
+                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .kerning(0.4)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .foregroundStyle(selected ? Color.black.opacity(0.9) : Color.white.opacity(0.88))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 54)
+                        .background(
+                            ZStack {
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                                     .fill(
-                                        LinearGradient(
-                                            colors: [Color.white.opacity(0.55), Color.clear],
-                                            startPoint: .top,
-                                            endPoint: .center
-                                        )
+                                        selected
+                                            ? AnyShapeStyle(
+                                                LinearGradient(
+                                                    colors: [
+                                                        Color(red: 0.96, green: 0.96, blue: 0.98),
+                                                        Color(red: 0.72, green: 0.72, blue: 0.76)
+                                                    ],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                )
+                                            )
+                                            : AnyShapeStyle(
+                                                LinearGradient(
+                                                    colors: [
+                                                        Color(red: 0.15, green: 0.15, blue: 0.165),
+                                                        Color(red: 0.075, green: 0.075, blue: 0.085)
+                                                    ],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                )
+                                            )
                                     )
+                                if selected {
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [Color.white.opacity(0.55), Color.clear],
+                                                startPoint: .top,
+                                                endPoint: .center
+                                            )
+                                        )
+                                }
                             }
-                        }
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: selected
-                                        ? [Color.white, Color.white.opacity(0.55)]
-                                        : [Color.white.opacity(0.30), Color.white.opacity(0.08)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: selected ? 1.6 : 1.0
-                            )
-                    )
-                    .shadow(color: Color.white.opacity(selected ? 0.22 : 0.05), radius: selected ? 14 : 5, x: 0, y: 3)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(
+                                    LinearGradient(
+                                        colors: selected
+                                            ? [Color.white, Color.white.opacity(0.55)]
+                                            : [Color.white.opacity(0.30), Color.white.opacity(0.08)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: selected ? 1.6 : 1.0
+                                )
+                        )
+                        .shadow(color: Color.white.opacity(selected ? 0.22 : 0.05), radius: selected ? 14 : 5, x: 0, y: 3)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("\(game.shortTitle) — MERCY"))
+                .accessibilityLabel(Text(game == .freeFireNormal ? "Free Fire Normal" : "Free Fire Max"))
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-    }
-
-    @ViewBuilder
-    private func freeFireGameLogo(for game: GameChoice) -> some View {
-        if let logo = Self.loadFreeFireLogo(for: game) {
-            Image(uiImage: logo)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 34, height: 34)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.30), lineWidth: 0.7)
-                )
-        } else {
-            Image(systemName: game.symbol)
-                .font(.system(size: 17, weight: .black))
-                .foregroundStyle(AppTheme.accent)
-                .frame(width: 34, height: 34)
-        }
-    }
-
-    private static func loadFreeFireLogo(for game: GameChoice) -> UIImage? {
-        let candidates: [(String, String)] = game == .freeFireNormal
-            ? [("freefire", "jpeg"), ("freefire", "png"), ("freefiremax", "jpeg")]
-            : [("freefiremax", "jpeg"), ("freefiremax", "png"), ("freefire", "jpeg")]
-        for (name, ext) in candidates {
-            if let url = Bundle.main.url(forResource: name, withExtension: ext),
-               let image = UIImage(contentsOfFile: url.path) {
-                return image
-            }
-        }
-        return nil
     }
 
     // MARK: - Feature list for the selected game
