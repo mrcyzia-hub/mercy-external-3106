@@ -117,7 +117,7 @@ private struct SecurityLockView: View {
             VStack(spacing: 12) {
                 Image(systemName: "exclamationmark.shield.fill")
                     .font(.system(size: 42, weight: .bold))
-                    .foregroundStyle(AppTheme.accentHot)
+                    .foregroundStyle(Color(red: 1.0, green: 0.35, blue: 0.40))
                 Text("SECURITY CHECK FAILED")
                     .font(.system(size: 15, weight: .heavy, design: .rounded))
                     .kerning(1.4)

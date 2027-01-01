@@ -100,6 +100,10 @@ struct PatchProjectsView: View {
     @State private var selectedTab: PanelTab = .aim
     @State private var showDeveloperInfo = false
 
+    init(onOpenSettings: @escaping () -> Void = {}, onOpenLogs: @escaping () -> Void = {}) {
+        _ = (onOpenSettings, onOpenLogs)
+    }
+
     private func remotePatches(in category: String, for game: GameChoice) -> [RemotePatch] {
         remote.patches.filter {
             $0.category.lowercased() == category && $0.gameKey == game.gameKey
@@ -1238,17 +1242,25 @@ private struct PatchProjectDetailView: View {
                                 Text("\(project.directories.count)")
                             }
                             if let workspaceURL = item.workspaceURL {
-                                NavigationLink {
-                                    FileBrowserView(
-                                        containerPath: workspaceURL.path,
-                                        title: project.name,
-                                        bundleID: nil
-                                    )
-                                } label: {
+                                if #available(iOS 16.0, *) {
+                                    NavigationLink {
+                                        FileBrowserView(
+                                            containerPath: workspaceURL.path,
+                                            title: project.name,
+                                            bundleID: nil
+                                        )
+                                    } label: {
+                                        Label(
+                                            language.text("patch.open_workspace"),
+                                            systemImage: "folder"
+                                        )
+                                    }
+                                } else {
                                     Label(
                                         language.text("patch.open_workspace"),
                                         systemImage: "folder"
                                     )
+                                    .foregroundStyle(.secondary)
                                 }
                             }
                         } header: {
