@@ -24,8 +24,23 @@ enum AntiCrackGuard {
 
     private static let suspiciousImageFragments: [String] = [
         "substrate", "substitute", "frida", "cycript", "sslkillswitch",
-        "liberty", "choicy", "tweakinject", "flexloader", "hookkit"
+        "liberty", "choicy", "tweakinject", "flexloader", "hookkit",
+        "ellekit", "dopamine", "fridagadget", "gadget"
     ]
+
+    /// Dynamic linker injection / hooking environment variables.
+    private static let suspiciousEnvKeys: [String] = [
+        "DYLD_INSERT_LIBRARIES", "DYLD_FRAMEWORK_PATH", "DYLD_LIBRARY_PATH",
+        "DYLD_FORCE_FLAT_NAMESPACE", "FRIDA_GADGET", "FRIDA_AGENT"
+    ]
+
+    static func hasSuspiciousEnvironment() -> Bool {
+        let env = ProcessInfo.processInfo.environment
+        for key in suspiciousEnvKeys {
+            if let value = env[key], !value.isEmpty { return true }
+        }
+        return env.keys.contains(where: { $0.uppercased().hasPrefix("FRIDA") })
+    }
 
     /// Marks the process as non-debuggable. Safe to call once at launch.
     static func hardenProcess() {
@@ -67,7 +82,10 @@ enum AntiCrackGuard {
     /// Returns a blocking reason when the running process must not show the
     /// panel (tampered build), otherwise nil.
     static func securityVerdict() -> String? {
-        if hasInjectedHookLibrary() {
+        if isDebuggerAttached() {
+            return "A debugger was detected. Close debugging tools and relaunch ZYVEX EXTERNAL."
+        }
+        if hasSuspiciousEnvironment() || hasInjectedHookLibrary() {
             return "A hooking framework was detected in this process."
         }
         if !bundleIsValid() {
