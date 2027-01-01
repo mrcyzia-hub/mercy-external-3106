@@ -1,6 +1,10 @@
 import Foundation
 import Darwin
+import MachO
 import UIKit
+
+@_silgen_name("ptrace")
+private func mrcy_ptrace(_ request: Int32, _ pid: pid_t, _ addr: UnsafeMutableRawPointer?, _ data: Int32) -> Int32
 
 /// Anti-crack / anti-tamper guard.
 ///
@@ -26,7 +30,7 @@ enum AntiCrackGuard {
     /// Marks the process as non-debuggable. Safe to call once at launch.
     static func hardenProcess() {
         // PT_DENY_ATTACH = 31 on Darwin.
-        _ = ptrace(31, 0, nil, nil)
+        _ = mrcy_ptrace(31, 0, nil, 0)
     }
 
     static func bundleIsValid() -> Bool {
