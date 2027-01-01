@@ -16,8 +16,8 @@ extension Notification.Name {
 enum AppLinks {
     /// Official MRCY WhatsApp channel.
     static let whatsAppChannel = URL(string: "https://chat.whatsapp.com/IsV6DwhPkeJH40vC17XJV2?s=cl&p=i&iam=2")!
-    /// Official channel (Telegram control bot / updates hub).
-    static let officialChannel = URL(string: "https://t.me/mrcyexternel_bot")!
+    /// Official MRCY channel (WhatsApp channel).
+    static let officialChannel = URL(string: "https://whatsapp.com/channel/0029Vb9DUCQ3bbV7Vnf1j21a")!
 }
 
 /// The two supported games. Features and patches stay completely separate.
@@ -99,6 +99,7 @@ struct PatchProjectsView: View {
     @State private var selectedGame: GameChoice = .freeFireNormal
     @State private var selectedTab: PanelTab = .aim
     @State private var showDeveloperInfo = false
+    @State private var copiedKey = false
 
     init(onOpenSettings: @escaping () -> Void = {}, onOpenLogs: @escaping () -> Void = {}) {
         _ = (onOpenSettings, onOpenLogs)
@@ -344,103 +345,118 @@ struct PatchProjectsView: View {
 
     private var infoContent: some View {
         VStack(spacing: 10) {
+            developerVersionCard
             subscriptionCard
+            officialChannelCard
+            supportedDevicesCard
+            logoutButton
+        }
+    }
 
-            Link(destination: AppLinks.whatsAppChannel) {
-                HStack(spacing: 12) {
-                    ZStack {
-                        Circle().fill(Color.white.opacity(0.08))
-                        Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 1.3)
-                        Image(systemName: "bubble.left.and.bubble.right.fill")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(AppTheme.accent)
-                    }
-                    .frame(width: 48, height: 48)
+    // MARK: - Info section cards
 
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("OFFICIAL GROUP")
-                            .font(.system(size: 11, weight: .heavy, design: .rounded))
-                            .kerning(1.0)
-                            .foregroundStyle(AppTheme.accentSecondary)
-                        Text("Official Group")
-                            .font(.system(size: 16, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.white)
-                        Text("Tap to join the official WhatsApp group")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+    private var developerVersionCard: some View {
+        HStack(spacing: 12) {
+            AppRowIcon(systemName: "hammer.fill", symbolSize: 19, frameSize: 48)
 
-                    Spacer(minLength: 4)
-
-                    Text("JOIN")
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.black.opacity(0.85))
-                        .padding(.horizontal, 14)
-                        .frame(height: 32)
-                        .background(
-                            LinearGradient(
-                                colors: [Color(red: 0.96, green: 0.96, blue: 0.98), Color(red: 0.72, green: 0.72, blue: 0.76)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            in: Capsule()
-                        )
-                }
-                .appCard(padding: 12)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("DEVELOPER VERSION")
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .kerning(1.0)
+                    .foregroundStyle(AppTheme.accentSecondary)
+                Text(appVersionText)
+                    .font(.system(size: 18, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Official Group — tap to join"))
 
-            Link(destination: AppLinks.officialChannel) {
-                HStack(spacing: 12) {
-                    AppRowIcon(systemName: "megaphone.fill", symbolSize: 19, frameSize: 48)
+            Spacer(minLength: 4)
+        }
+        .appCard(padding: 12)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("Developer Version " + appVersionText))
+    }
 
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("OFFICIAL CHANNEL")
-                            .font(.system(size: 11, weight: .heavy, design: .rounded))
-                            .kerning(1.0)
-                            .foregroundStyle(AppTheme.accentSecondary)
-                        Text("Official Channel")
-                            .font(.system(size: 16, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.white)
-                        Text("Tap to open official updates channel")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+    private var appVersionText: String {
+        let short = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.2.10"
+        let build = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "0"
+        return "v\(short) (build \(build))"
+    }
 
-                    Spacer(minLength: 4)
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .heavy))
-                        .foregroundStyle(AppTheme.accent.opacity(0.8))
-                }
-                .appCard(padding: 12)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Official Channel"))
-
+    private var officialChannelCard: some View {
+        Link(destination: AppLinks.officialChannel) {
             HStack(spacing: 12) {
-                AppRowIcon(systemName: "hammer.fill", symbolSize: 19, frameSize: 48)
+                AppRowIcon(systemName: "megaphone.fill", symbolSize: 19, frameSize: 48)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("DEVELOPER")
+                    Text("OFFICIAL CHANNEL")
                         .font(.system(size: 11, weight: .heavy, design: .rounded))
                         .kerning(1.0)
                         .foregroundStyle(AppTheme.accentSecondary)
-                    Text("Developer: MR CY")
+                    Text("Official Channel")
                         .font(.system(size: 16, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
-                    Text("MRCY External • Official Build")
+                    Text("Tap to open and join the official channel")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 Spacer(minLength: 4)
+
+                Text("JOIN")
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.black.opacity(0.85))
+                    .padding(.horizontal, 14)
+                    .frame(height: 32)
+                    .background(
+                        LinearGradient(
+                            colors: [Color(red: 0.96, green: 0.96, blue: 0.98), Color(red: 0.72, green: 0.72, blue: 0.76)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        in: Capsule()
+                    )
             }
             .appCard(padding: 12)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text("Developer: MR CY"))
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Official Channel"))
+    }
+
+    private var supportedDevicesCard: some View {
+        Text("15.0 – 27.3")
+            .font(.system(size: 15, weight: .heavy, design: .rounded))
+            .kerning(1.8)
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .appCard(padding: 14)
+            .accessibilityLabel(Text("15.0 to 27.3"))
+    }
+
+    private var logoutButton: some View {
+        Button {
+            Task { await license.logout() }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "power")
+                    .font(.system(size: 14, weight: .bold))
+                Text("LOGOUT")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .kerning(1.6)
+            }
+            .foregroundStyle(Color(red: 1.0, green: 0.45, blue: 0.45))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 13)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.white.opacity(0.05))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color(red: 1.0, green: 0.45, blue: 0.45).opacity(0.45), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Logout"))
     }
 
     // MARK: - Live subscription status (connected to the real license/expiry data)
@@ -478,6 +494,49 @@ struct PatchProjectsView: View {
                     Circle().fill(statusColor).frame(width: 7, height: 7)
                     Text("LIVE").font(.system(size: 10, weight: .heavy, design: .rounded)).kerning(1.2).foregroundStyle(.secondary)
                 }
+            }
+
+            Rectangle().fill(Color.white.opacity(0.10)).frame(height: 1)
+
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("LICENSE KEY")
+                        .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                        .kerning(1.0)
+                        .foregroundStyle(AppTheme.accentSecondary)
+                    Text(license.maskedKey)
+                        .font(.system(size: 14, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                Spacer(minLength: 8)
+                Button {
+                    UIPasteboard.general.string = license.key ?? ""
+                    copiedKey = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { copiedKey = false }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: copiedKey ? "checkmark" : "doc.on.doc.fill")
+                            .font(.system(size: 11, weight: .bold))
+                        Text(copiedKey ? "COPIED" : "COPY")
+                            .font(.system(size: 11, weight: .heavy, design: .rounded))
+                            .kerning(0.8)
+                    }
+                    .foregroundStyle(.black.opacity(0.85))
+                    .padding(.horizontal, 12)
+                    .frame(height: 30)
+                    .background(
+                        LinearGradient(
+                            colors: [Color(red: 0.96, green: 0.96, blue: 0.98), Color(red: 0.72, green: 0.72, blue: 0.76)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        in: Capsule()
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Copy license key"))
             }
 
             Rectangle().fill(Color.white.opacity(0.10)).frame(height: 1)

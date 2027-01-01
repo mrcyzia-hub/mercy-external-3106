@@ -66,6 +66,7 @@ final class LicenseManager: ObservableObject {
     @Published var expiresAt: String?
     @Published var activatedAt: String? = UserDefaults.standard.string(forKey: "mrcy.license.activatedAt")
     @Published var durationSeconds: Double? = UserDefaults.standard.object(forKey: "mrcy.license.durationSeconds") as? Double
+    @Published var key: String? = UserDefaults.standard.string(forKey: "mrcy.license.key")
 
     private let tokenKey = "mrcy.license.token"
     private let keyKey = "mrcy.license.key"
@@ -74,6 +75,14 @@ final class LicenseManager: ObservableObject {
     private let durationKey = "mrcy.license.durationSeconds"
 
     var expiryDate: Date? { Self.parseDate(expiresAt) }
+
+    /// Partially hidden key: only the first 3 characters stay visible.
+    var maskedKey: String {
+        guard let key, !key.isEmpty else { return "—" }
+        let prefix = String(key.prefix(3))
+        let hidden = String(repeating: "•", count: max(6, min(18, key.count - prefix.count)))
+        return prefix + hidden
+    }
 
     static func parseDate(_ raw: String?) -> Date? {
         guard let raw, !raw.isEmpty else { return nil }
@@ -143,6 +152,7 @@ final class LicenseManager: ObservableObject {
             }
             UserDefaults.standard.set(token, forKey: tokenKey)
             UserDefaults.standard.set(key, forKey: keyKey)
+            self.key = key
             UserDefaults.standard.set(response["expiresAt"] as? String ?? "", forKey: expiryKey)
             expiresAt = response["expiresAt"] as? String
             recordSubscription(response)
@@ -159,6 +169,18 @@ final class LicenseManager: ObservableObject {
         errorMessage = nil
     }
 
+    /// Logs out the current key: ends the server session, clears the local
+    /// key/session, and returns the app to the key activation screen.
+    func logout() async {
+        let token = UserDefaults.standard.string(forKey: tokenKey) ?? ""
+        if !token.isEmpty {
+            _ = try? await post(path: "api/v1/licenses/logout", body: ["token": token, "deviceId": deviceID])
+        }
+        clearSession()
+        errorMessage = nil
+        state = .locked
+    }
+
     private func clearSession() {
         UserDefaults.standard.removeObject(forKey: tokenKey)
         UserDefaults.standard.removeObject(forKey: keyKey)
@@ -168,6 +190,7 @@ final class LicenseManager: ObservableObject {
         expiresAt = nil
         activatedAt = nil
         durationSeconds = nil
+        key = nil
     }
 
     private func post(path: String, body: [String: Any]) async throws -> [String: Any] {
