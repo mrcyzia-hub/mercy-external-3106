@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 /// The container-access backend selected for the running OS.
 ///
@@ -9,6 +10,7 @@ enum SandboxBackend: String {
     case kernel
     case badQuery
     case worseQuery
+    case direct
     case unsupported
 
     var displayName: String {
@@ -16,6 +18,7 @@ enum SandboxBackend: String {
         case .kernel: return "kernel"
         case .badQuery: return "bad_query"
         case .worseQuery: return "worse_query"
+        case .direct: return "direct"
         case .unsupported: return "unsupported"
         }
     }
@@ -40,7 +43,46 @@ enum SandboxAccess {
         if ExploitSupportPolicy.supportsBadQuery(major: v.major, minor: v.minor, patch: v.patch) {
             return .badQuery
         }
+        // iOS 27.3+ (all 27.3 builds, 27.4–27.5.x): still try worse_query once; the
+        // real grant + write probe decides whether this build is actually escaped.
+        if ExploitSupportPolicy.supportsWorseQueryAttempt(major: v.major, minor: v.minor, patch: v.patch) {
+            if directAccessAvailable { return .direct }
+            return .worseQuery
+        }
+        // iOS 16.x and any other build without a dedicated escape: when the
+        // environment already allows direct container access (TrollStore,
+        // no-sandbox entitlement, jailbreak) the app works without a grant.
+        if directAccessAvailable { return .direct }
         return .unsupported
+    }
+
+    // MARK: - Direct access (no-sandbox environment)
+
+    private static let directLock = NSLock()
+    private static var directCache: Bool?
+
+    /// Real-I/O probe: can this process already open the shared data containers
+    /// root without any sandbox extension? True on no-sandbox / TrollStore /
+    /// jailbroken setups (notably iOS 16), false on stock sandboxed installs.
+    static var directAccessAvailable: Bool {
+        directLock.lock()
+        if let cached = directCache { directLock.unlock(); return cached }
+        directLock.unlock()
+        var ok = false
+        let root = ContainerStore.appDataRoot
+        let fd = open(root, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        if fd >= 0 {
+            ok = true
+            close(fd)
+        } else if let foreign = ContainerStore.resolveAppContainerPath(bundleID: "com.apple.Preferences") {
+            var st = stat()
+            ok = lstat(foreign, &st) == 0
+        }
+        directLock.lock()
+        directCache = ok
+        directLock.unlock()
+        if ok { log("sandbox: direct container access available (no-sandbox environment)") }
+        return ok
     }
 
     static var appGroup: String? {
@@ -56,7 +98,7 @@ enum SandboxAccess {
     /// visibility rules.
     static var systemAreasReachable: Bool {
         switch backend {
-        case .kernel, .badQuery:
+        case .kernel, .badQuery, .direct:
             return true
         case .worseQuery:
             return AppInfo.versionTuple.major >= 27
@@ -75,7 +117,7 @@ enum SandboxAccess {
         // kernel (iOS 17/18) escapes the sandbox entirely and reaches system
         // groups; worse_query grants them on 26.7+/27. Only bad_query
         // (26.0-26.6.1) cannot.
-        backend == .worseQuery || backend == .kernel
+        backend == .worseQuery || backend == .kernel || backend == .direct
     }
 
     /// True when worse_query's App-Group technique is REQUIRED but the
@@ -110,6 +152,8 @@ enum SandboxAccess {
         switch backend {
         case .kernel:
             return KernelExploit.hasKernelSandboxAccess()
+        case .direct:
+            return directAccessAvailable
         case .badQuery:
             let handle = grant(path: ContainerStore.appDataRoot)
             if handle >= 0 {
@@ -203,7 +247,7 @@ enum SandboxAccess {
         let clean = path.hasSuffix("/") && path.count > 1 ? String(path.dropLast()) : path
         var handle: Int64
         switch backend {
-        case .kernel:
+        case .kernel, .direct:
             handle = -1
         case .badQuery:
             var pathC = clean.utf8CString.map { Int8($0) }
@@ -274,7 +318,7 @@ enum SandboxAccess {
         body: () throws -> T
     ) throws -> T {
         switch backend {
-        case .kernel:
+        case .kernel, .direct:
             return try body()
         case .badQuery:
             _ = grant(path: directory)
@@ -304,7 +348,7 @@ enum SandboxAccess {
     static func release(_ handle: Int64) {
         guard handle >= 0 else { return }
         switch backend {
-        case .kernel:
+        case .kernel, .direct:
             break
         case .badQuery:
             bad_query_release(handle)

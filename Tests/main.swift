@@ -178,10 +178,19 @@ expectFalse(ExploitSupportPolicy.supportsWorseQuery(major: 28, minor: 0, patch: 
 expect(ExploitSupportPolicy.isSupported(major: 26, minor: 7, patch: 2, build: "any"), "26.7.2 supported")
 expect(ExploitSupportPolicy.isSupported(major: 27, minor: 2, patch: 0, build: "any"), "27.2 supported")
 expect(ExploitSupportPolicy.isSupported(major: 27, minor: 3, patch: 0, build: "24C5037i"), "27.3 beta 1 supported")
-expectFalse(ExploitSupportPolicy.isSupported(major: 27, minor: 3, patch: 0, build: "24C5049d"), "27.3 beta 2 unsupported after Apple patch")
-expectFalse(ExploitSupportPolicy.isSupported(major: 27, minor: 3, patch: 0, build: "any"), "27.3 unknown build unsupported")
+// Attempt tier: 27.3+ still gets a worse_query attempt (probe decides), so the
+// single IPA is not hard-blocked on newer 27.3 / 27.4 / 27.5 builds.
+expect(ExploitSupportPolicy.supportsWorseQueryAttempt(major: 27, minor: 3, patch: 0), "27.3 attempt tier")
+expect(ExploitSupportPolicy.supportsWorseQueryAttempt(major: 27, minor: 4, patch: 0), "27.4 attempt tier")
+expect(ExploitSupportPolicy.supportsWorseQueryAttempt(major: 27, minor: 5, patch: 2), "27.5.2 attempt tier")
+expectFalse(ExploitSupportPolicy.supportsWorseQueryAttempt(major: 26, minor: 6, patch: 2), "26.6.2 not attempt tier")
+expectFalse(ExploitSupportPolicy.supportsWorseQueryAttempt(major: 27, minor: 6, patch: 0), "27.6 not attempt tier")
+expect(ExploitSupportPolicy.isSupported(major: 27, minor: 3, patch: 0, build: "24C5049d"), "27.3 beta 2 reaches attempt tier")
+expect(ExploitSupportPolicy.isSupported(major: 27, minor: 4, patch: 0, build: "any"), "27.4 reaches attempt tier")
+expect(ExploitSupportPolicy.isSupported(major: 27, minor: 5, patch: 2, build: "any"), "27.5.2 reaches attempt tier")
 expectFalse(ExploitSupportPolicy.isSupported(major: 28, minor: 0, patch: 0, build: "any"), "28.0 unsupported")
-expectFalse(ExploitSupportPolicy.isSupported(major: 16, minor: 7, patch: 0, build: "any"), "16.x unsupported")
+expect(ExploitSupportPolicy.isSupported(major: 16, minor: 0, patch: 0, build: "any"), "16.0 direct-access tier")
+expect(ExploitSupportPolicy.isSupported(major: 16, minor: 7, patch: 0, build: "any"), "16.7.x direct-access tier")
 
 // MARK: - App data browser regression checks
 

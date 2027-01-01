@@ -455,13 +455,13 @@ struct PatchProjectsView: View {
     }
 
     private var supportedDevicesCard: some View {
-        Text("15.0 – 27.3")
+        Text("16.0 – 27.3")
             .font(.system(size: 15, weight: .heavy, design: .rounded))
             .kerning(1.8)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .appCard(padding: 14)
-            .accessibilityLabel(Text("15.0 to 27.3"))
+            .accessibilityLabel(Text("16.0 to 27.3"))
     }
 
     private var logoutButton: some View {

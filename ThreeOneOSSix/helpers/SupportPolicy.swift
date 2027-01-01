@@ -64,6 +64,19 @@ enum ExploitSupportPolicy {
     /// that the boundary is a build number, not a version number.
     static let verifiedIOS27BuildGatedRange = "27.3 beta 1"
 
+    /// iOS 16 has no kernel/bad_query/worse_query escape of its own; the app
+    /// still runs there and uses direct container access when the signing
+    /// environment allows it (TrollStore / no-sandbox entitlement / jailbreak).
+    static let verifiedIOS16DirectRange = "16.0–16.7.x"
+
+    /// Builds newer than the verified worse_query table where the app still
+    /// tries worse_query once (probe decides). Covers every iOS 27.3 build and
+    /// 27.4–27.5.x so a single IPA is not hard-blocked on those releases.
+    static func supportsWorseQueryAttempt(major: Int, minor: Int, patch: Int) -> Bool {
+        guard minor >= 0, patch >= 0 else { return false }
+        return major == 27 && minor >= 3 && minor <= 5
+    }
+
     static func supportsKernelExploit(
         major: Int,
         minor: Int,
@@ -171,6 +184,10 @@ enum ExploitSupportPolicy {
         }
         if supportsBadQuery(major: major, minor: minor, patch: patch) { return true }
         if supportsWorseQuery(major: major, minor: minor, patch: patch, build: build) { return true }
+        // iOS 16: direct-access tier (works where the environment grants access).
+        if major == 16 { return true }
+        // iOS 27.3+ attempt tier: worse_query is tried and verified by the probe.
+        if supportsWorseQueryAttempt(major: major, minor: minor, patch: patch) { return true }
         return false
     }
 }
