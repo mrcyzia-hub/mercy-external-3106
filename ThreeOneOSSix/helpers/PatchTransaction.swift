@@ -226,13 +226,30 @@ enum PatchTransaction {
         }
 
         var records: [Record] = []
-        let createdDirectories = resolvedDirectories.compactMap { resolved -> DirectoryRecord? in
-            guard !fileManager.fileExists(atPath: resolved.target.path) else { return nil }
-            return DirectoryRecord(
-                bundleID: resolved.bundleID,
-                relativePath: resolved.relativePath,
-                containerFingerprint: containerFingerprint(resolved.containerRoot)
-            )
+        // Record every missing directory (including missing ancestors such as
+        // a not-yet-created "Documents" folder) so a rollback/restore can
+        // cleanly remove what this transaction created.
+        var createdDirectories: [DirectoryRecord] = []
+        var recordedDirectoryPaths = Set<String>()
+        for resolved in resolvedDirectories {
+            let rootPath = resolved.containerRoot.standardizedFileURL.path
+            var cursor = resolved.target
+            var chain: [URL] = []
+            while cursor.path != rootPath,
+                  cursor.path.hasPrefix(rootPath + "/"),
+                  !fileManager.fileExists(atPath: cursor.path) {
+                chain.append(cursor)
+                cursor = cursor.deletingLastPathComponent()
+            }
+            for url in chain.reversed() {
+                guard recordedDirectoryPaths.insert(url.path).inserted else { continue }
+                let relative = String(url.path.dropFirst(rootPath.count + 1))
+                createdDirectories.append(DirectoryRecord(
+                    bundleID: resolved.bundleID,
+                    relativePath: relative,
+                    containerFingerprint: containerFingerprint(resolved.containerRoot)
+                ))
+            }
         }
         do {
             for resolved in resolvedRules {
@@ -303,20 +320,25 @@ enum PatchTransaction {
 
         do {
             for resolved in resolvedDirectories where !fileManager.fileExists(atPath: resolved.target.path) {
-                // The container-root grant is not always enough to create or
-                // write nested paths; ask for each target's own folder too.
+                // Grants for the container root and the target's parent so
+                // missing intermediate directories (e.g. "Documents") can be
+                // created as well.
+                let dirRootGrant = ContainerStore.grantContainerAccess(resolved.containerRoot.path)
+                if dirRootGrant >= 0 { targetGrants.append(dirRootGrant) }
                 let parentGrant = ContainerStore.grantContainerAccess(
                     resolved.target.deletingLastPathComponent().path
                 )
                 if parentGrant >= 0 { targetGrants.append(parentGrant) }
                 try fileManager.createDirectory(
                     at: resolved.target,
-                    withIntermediateDirectories: false
+                    withIntermediateDirectories: true
                 )
             }
             for (index, resolved) in resolvedRules.enumerated() {
                 PatchTransactionDiagnostics.set("write: \(resolved.rule.bundleID)/\(resolved.rule.relativePath)")
                 try beforeWrite?(index)
+                let writeRootGrant = ContainerStore.grantContainerAccess(resolved.containerRoot.path)
+                if writeRootGrant >= 0 { targetGrants.append(writeRootGrant) }
                 let parentGrant = ContainerStore.grantContainerAccess(
                     resolved.target.deletingLastPathComponent().path
                 )
