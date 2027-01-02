@@ -274,6 +274,9 @@ enum SandboxAccess {
         probeCacheLock.lock()
         probeCache = nil
         probeCacheLock.unlock()
+        hotd0gLock.lock()
+        hotd0gState = nil
+        hotd0gLock.unlock()
         worse_query_invalidate_caches()
     }
 
