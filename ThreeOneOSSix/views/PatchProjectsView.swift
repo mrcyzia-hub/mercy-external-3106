@@ -298,7 +298,9 @@ struct PatchProjectsView: View {
             // Free Fire option: shown at the top of every feature section for both Normal and Max.
             gameToggle
 
-            if list.isEmpty && remote.isLoading {
+            if remote.licenseTier == "simple" && selectedTab != .aim {
+                lockedProCard
+            } else if list.isEmpty && remote.isLoading {
                 ProgressView()
                     .padding(.vertical, 34)
             } else if list.isEmpty {
@@ -337,6 +339,24 @@ struct PatchProjectsView: View {
                 }
             }
         }
+    }
+
+    /// Shown on Hologram / Mod Skin / Extras tabs when the active key is a Simple Key.
+    private var lockedProCard: some View {
+        VStack(spacing: 10) {
+            AppRowIcon(systemName: "lock.fill", symbolSize: 22, frameSize: 56)
+            Text("PRO FEATURE LOCKED")
+                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                .kerning(1.1)
+                .foregroundStyle(.white)
+            Text("\(selectedTab.title) options are locked for your Simple Key.\nUpgrade to a Pro Key to unlock Hologram, Mod Skin and Extras.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 20)
+        .appCard(padding: 14)
     }
 
     private var emptyCategoryCard: some View {

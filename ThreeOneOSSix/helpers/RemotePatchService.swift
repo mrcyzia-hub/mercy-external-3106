@@ -30,6 +30,7 @@ private struct RemoteContentResponse: Codable {
         let sections: [String: [RemotePatch]]
     }
     let games: [String: GameContent]
+    let tier: String?
 }
 
 /// Loads the remote content managed from the Admin Dashboard backend and
@@ -40,6 +41,8 @@ final class RemotePatchService: ObservableObject {
     @Published private(set) var patches: [RemotePatch] = []
     @Published private(set) var isLoading = false
     @Published private(set) var lastError: String?
+    /// License tier reported by the backend content API: "simple" (M-Bot / AimBot only) or "pro" (all features).
+    @Published private(set) var licenseTier: String = "pro"
 
     private var activeBaseURL: URL?
     private let mapKey = "mrcy.remotePatchPackageMap"
@@ -75,11 +78,17 @@ final class RemotePatchService: ObservableObject {
             request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
             request.timeoutInterval = 6
             request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+            // Send the active license credentials so the backend can gate options by key type (Simple / Pro).
+            let licenseToken = UserDefaults.standard.string(forKey: "mrcy.license.token") ?? ""
+            let licenseKey = UserDefaults.standard.string(forKey: "mrcy.license.key") ?? ""
+            if !licenseToken.isEmpty { request.setValue(licenseToken, forHTTPHeaderField: "x-license-token") }
+            if !licenseKey.isEmpty { request.setValue(licenseKey, forHTTPHeaderField: "x-license-key") }
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                 throw URLError(.badServerResponse)
             }
             let decoded = try JSONDecoder().decode(RemoteContentResponse.self, from: data)
+            licenseTier = (decoded.tier == "simple") ? "simple" : "pro"
             var flat: [RemotePatch] = []
             for (gameKey, game) in decoded.games {
                 for (sectionKey, list) in game.sections {
