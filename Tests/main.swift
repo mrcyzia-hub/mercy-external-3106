@@ -192,6 +192,21 @@ expectFalse(ExploitSupportPolicy.isSupported(major: 28, minor: 0, patch: 0, buil
 expect(ExploitSupportPolicy.isSupported(major: 16, minor: 0, patch: 0, build: "any"), "16.0 direct-access tier")
 expect(ExploitSupportPolicy.isSupported(major: 16, minor: 7, patch: 0, build: "any"), "16.7.x direct-access tier")
 
+// hotd0g sandbox escape tier: iOS 16 (signed installs) and builds past the
+// kernel / bad_query / worse_query windows.
+expect(ExploitSupportPolicy.supportsHotd0g(major: 16, minor: 7, patch: 0), "16.7.x hotd0g")
+expectFalse(ExploitSupportPolicy.supportsHotd0g(major: 17, minor: 0, patch: 0), "17.0 stays kernel, not hotd0g")
+expect(ExploitSupportPolicy.supportsHotd0g(major: 18, minor: 7, patch: 2), "18.7.2 hotd0g")
+expectFalse(ExploitSupportPolicy.supportsHotd0g(major: 18, minor: 7, patch: 1), "18.7.1 stays kernel")
+expect(ExploitSupportPolicy.supportsHotd0g(major: 26, minor: 6, patch: 2), "26.6.2 hotd0g")
+expect(ExploitSupportPolicy.supportsHotd0g(major: 26, minor: 7, patch: 3), "26.7.3 hotd0g")
+expect(ExploitSupportPolicy.isSupported(major: 18, minor: 7, patch: 2, build: "any"), "18.7.2 supported via hotd0g")
+expect(ExploitSupportPolicy.isSupported(major: 27, minor: 3, patch: 0, build: "24C5049d"), "27.3 beta 2 supported via hotd0g")
+expect(ExploitSupportPolicy.isSupported(major: 27, minor: 3, patch: 0, build: "24C5050a"), "27.3 RC supported via hotd0g")
+expectFalse(ExploitSupportPolicy.supportsHotd0g(major: 17, minor: 7, patch: 9), "A10 + iOS 17 keeps no hotd0g fallback")
+expectFalse(ExploitSupportPolicy.isSupported(major: 17, minor: 7, patch: 9, build: "any", isA10: true),
+            "A10 + iOS 17 remains unsupported")
+
 // MARK: - App data browser regression checks
 
 struct BrowserTestEntry {

@@ -2,6 +2,7 @@
 #import "exploit/iosurface_uaf_probe.h"
 #import "exploit/worse_query.h"
 #import "exploit/mcm_bridge.h"
+#import "exploit/Hotd0gShim.h"
 #import "kexploit/kexploit_opa334.h"
 #import "kexploit/sandbox_escape.h"
 #import "kexploit/MGImageReader.h"

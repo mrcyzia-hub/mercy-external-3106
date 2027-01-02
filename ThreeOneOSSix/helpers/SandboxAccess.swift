@@ -10,6 +10,7 @@ enum SandboxBackend: String {
     case kernel
     case badQuery
     case worseQuery
+    case hotd0g
     case direct
     case unsupported
 
@@ -18,6 +19,7 @@ enum SandboxBackend: String {
         case .kernel: return "kernel"
         case .badQuery: return "bad_query"
         case .worseQuery: return "worse_query"
+        case .hotd0g: return "hotd0g"
         case .direct: return "direct"
         case .unsupported: return "unsupported"
         }
@@ -43,16 +45,25 @@ enum SandboxAccess {
         if ExploitSupportPolicy.supportsBadQuery(major: v.major, minor: v.minor, patch: v.patch) {
             return .badQuery
         }
-        // iOS 27.3+ (all 27.3 builds, 27.4–27.5.x): still try worse_query once; the
-        // real grant + write probe decides whether this build is actually escaped.
-        if ExploitSupportPolicy.supportsWorseQueryAttempt(major: v.major, minor: v.minor, patch: v.patch) {
+        // iOS 27.4–27.5.x: still try worse_query once; the real grant + write
+        // probe decides whether this build is actually escaped. iOS 27.3
+        // beta 2+ is covered by hotd0g below (worse_query was patched there).
+        if ExploitSupportPolicy.supportsWorseQueryAttempt(major: v.major, minor: v.minor, patch: v.patch),
+           v.minor >= 4 {
             if directAccessAvailable { return .direct }
             return .worseQuery
         }
-        // iOS 16.x and any other build without a dedicated escape: when the
-        // environment already allows direct container access (TrollStore,
-        // no-sandbox entitlement, jailbreak) the app works without a grant.
+        // When the environment already allows direct container access
+        // (TrollStore, no-sandbox entitlement, jailbreak) no grant is needed.
         if directAccessAvailable { return .direct }
+        // hotd0g sandbox escape (VoiceShortcuts bookmark bug): iOS 16 signed
+        // installs without direct access, iOS 18.7.2+, iOS 26.6.2+ past the
+        // bad_query/worse_query windows, and iOS 27.3 beta 2+.
+        if ExploitSupportPolicy.supportsHotd0g(
+            major: v.major, minor: v.minor, patch: v.patch, build: AppInfo.cachedOSBuild
+        ) {
+            return .hotd0g
+        }
         return .unsupported
     }
 
@@ -85,6 +96,47 @@ enum SandboxAccess {
         return ok
     }
 
+    // MARK: - hotd0g (VoiceShortcuts bookmark sandbox escape)
+
+    private static let hotd0gLock = NSLock()
+    private static var hotd0gState: Bool?
+    /// Synthetic positive handle. hotd0g consumes one process-wide sandbox
+    /// extension for the whole containers tree, so grant/release come down to
+    /// "permission already present" and never revoke it mid-flight.
+    private static let hotd0gHandle: Int64 = 0x4844_3047
+
+    @discardableResult
+    private static func hotd0gEnsure() -> Bool {
+        hotd0gLock.lock()
+        defer { hotd0gLock.unlock() }
+        if let cached = hotd0gState { return cached }
+        let connectInfo: [AnyHashable: Any] = hd_connect() as? [AnyHashable: Any] ?? [:]
+        let connected = connectInfo["ok"] as? Bool ?? false
+        guard connected else {
+            log("hotd0g: VoiceShortcuts XPC unavailable — sign with a Siri-enabled profile and keep the bundle id")
+            hotd0gState = false
+            return false
+        }
+        // PhotosFileProvider traversal into the app-container tree. The
+        // consumed extension covers /private/var/mobile/Containers and
+        // everything under it (all app data containers).
+        let root = "/private/var/mobile/Containers/Data/Application"
+        let grantInfo: [AnyHashable: Any] = hd_photos_grant(root) as? [AnyHashable: Any] ?? [:]
+        let ok = (grantInfo["ok"] as? Bool) ?? false
+        if ok {
+            log("hotd0g: container access active (token=\(grantInfo["tokenClass"] ?? "?") path=\(grantInfo["standardizedResolvedPath"] ?? root))")
+            // Shared Media store (wallpapers, launch artwork, exports).
+            let mediaInfo: [AnyHashable: Any] = hd_photos_grant("/private/var/mobile/Media") as? [AnyHashable: Any] ?? [:]
+            log("hotd0g: media grant ok=\(mediaInfo["ok"] ?? false)")
+        } else {
+            log("hotd0g: grant failed stage=\(grantInfo["stage"] ?? "?") error=\(grantInfo["error"] ?? "?")")
+        }
+        hotd0gState = ok
+        return ok
+    }
+
+    static var hotd0gAvailable: Bool { hotd0gEnsure() }
+
     static var appGroup: String? {
         worse_query_app_group()
     }
@@ -98,7 +150,7 @@ enum SandboxAccess {
     /// visibility rules.
     static var systemAreasReachable: Bool {
         switch backend {
-        case .kernel, .badQuery, .direct:
+        case .kernel, .badQuery, .direct, .hotd0g:
             return true
         case .worseQuery:
             return AppInfo.versionTuple.major >= 27
@@ -117,6 +169,8 @@ enum SandboxAccess {
         // kernel (iOS 17/18) escapes the sandbox entirely and reaches system
         // groups; worse_query grants them on 26.7+/27. Only bad_query
         // (26.0-26.6.1) cannot.
+        // hotd0g reaches app containers, Media and Library only; system groups
+        // (MobileGestalt cache, ConfigurationProfiles) stay unreachable.
         backend == .worseQuery || backend == .kernel || backend == .direct
     }
 
@@ -154,6 +208,8 @@ enum SandboxAccess {
             return KernelExploit.hasKernelSandboxAccess()
         case .direct:
             return directAccessAvailable
+        case .hotd0g:
+            return hotd0gEnsure()
         case .badQuery:
             let handle = grant(path: ContainerStore.appDataRoot)
             if handle >= 0 {
@@ -249,6 +305,15 @@ enum SandboxAccess {
         switch backend {
         case .kernel, .direct:
             handle = -1
+        case .hotd0g:
+            // One process-wide extension covers /private/var/mobile/Containers;
+            // anything outside that tree is not reachable through hotd0g.
+            let normalized = clean.hasPrefix("/var/") ? "/private" + clean : clean
+            if normalized.hasPrefix("/private/var/mobile/Containers") {
+                handle = hotd0gEnsure() ? hotd0gHandle : -1
+            } else {
+                handle = -1
+            }
         case .badQuery:
             var pathC = clean.utf8CString.map { Int8($0) }
             handle = bad_query(&pathC, true, nil, false)
@@ -318,7 +383,7 @@ enum SandboxAccess {
         body: () throws -> T
     ) throws -> T {
         switch backend {
-        case .kernel, .direct:
+        case .kernel, .direct, .hotd0g:
             return try body()
         case .badQuery:
             _ = grant(path: directory)
@@ -348,7 +413,7 @@ enum SandboxAccess {
     static func release(_ handle: Int64) {
         guard handle >= 0 else { return }
         switch backend {
-        case .kernel, .direct:
+        case .kernel, .direct, .hotd0g:
             break
         case .badQuery:
             bad_query_release(handle)

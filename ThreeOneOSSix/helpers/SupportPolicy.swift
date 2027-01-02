@@ -69,6 +69,34 @@ enum ExploitSupportPolicy {
     /// environment allows it (TrollStore / no-sandbox entitlement / jailbreak).
     static let verifiedIOS16DirectRange = "16.0–16.7.x"
 
+    /// hotd0g sandbox escape (VoiceShortcuts bookmark bug). Primary backend on
+    /// iOS 16 when direct container access is unavailable (normal signed
+    /// install), and on builds past the kernel/bad_query/worse_query windows:
+    /// iOS 18.7.2+, iOS 26.6.2+ (26.6.x past bad_query, 26.7.3+ past
+    /// worse_query), iOS 27.3 beta 2+ and the 27.4–27.5 fallback tier.
+    static let verifiedIOS16Hotd0gRange = "16.0–16.7.x"
+    static let verifiedHotd0gRange = "18.7.2–27.3"
+
+    static func supportsHotd0g(
+        major: Int,
+        minor: Int,
+        patch: Int,
+        build: String = ""
+    ) -> Bool {
+        guard minor >= 0, patch >= 0 else { return false }
+        if major == 15 || major == 16 { return true }
+        if major == 18 { return minor > 7 || (minor == 7 && patch >= 2) }
+        if major == 26 { return true }
+        if major == 27 {
+            if minor <= 2 { return false }
+            if minor == 3 {
+                return !supportsWorseQuery(major: 27, minor: 3, patch: patch, build: build)
+            }
+            return minor <= 5
+        }
+        return false
+    }
+
     /// Builds newer than the verified worse_query table where the app still
     /// tries worse_query once (probe decides). Covers every iOS 27.3 build and
     /// 27.4–27.5.x so a single IPA is not hard-blocked on those releases.
@@ -184,8 +212,10 @@ enum ExploitSupportPolicy {
         }
         if supportsBadQuery(major: major, minor: minor, patch: patch) { return true }
         if supportsWorseQuery(major: major, minor: minor, patch: patch, build: build) { return true }
-        // iOS 16: direct-access tier (works where the environment grants access).
-        if major == 16 { return true }
+        // hotd0g sandbox escape: iOS 16 (signed installs) and every build past
+        // the kernel / bad_query / worse_query windows (18.7.2+, 26.6.2+,
+        // 27.3 beta 2+ and 27.4–27.5 fallback).
+        if supportsHotd0g(major: major, minor: minor, patch: patch, build: build) { return true }
         // iOS 27.3+ attempt tier: worse_query is tried and verified by the probe.
         if supportsWorseQueryAttempt(major: major, minor: minor, patch: patch) { return true }
         return false
@@ -228,14 +258,16 @@ enum RejectionReason {
         // kernel bugs this project depends on, so no future build of 3106 can
         // support them. A bare version string would leave the user with
         // nothing to act on.
-        if ExploitSupportPolicy.isIOS18KernelPatched(major: major, minor: minor, patch: patch) {
+        if ExploitSupportPolicy.isIOS18KernelPatched(major: major, minor: minor, patch: patch),
+           !ExploitSupportPolicy.supportsHotd0g(major: major, minor: minor, patch: patch, build: build) {
             return Reason(key: "status.unsupported_ios18_patched",
                           arguments: [ExploitSupportPolicy.ios18KernelPatchedAt])
         }
 
         // 27.3 is build-gated: the technique was patched mid-cycle, so the
         // user needs to know which build to stay on.
-        if major == 27 && minor == 3 {
+        if major == 27 && minor == 3,
+           !ExploitSupportPolicy.supportsHotd0g(major: major, minor: minor, patch: patch, build: build) {
             return Reason(key: "status.unsupported_ios27_build",
                           arguments: [ExploitSupportPolicy.verifiedIOS27Builds.joined(separator: ", ")])
         }
