@@ -320,21 +320,31 @@ enum PatchTransaction {
 
         do {
             for resolved in resolvedDirectories where !fileManager.fileExists(atPath: resolved.target.path) {
-                // Writable grants for the container root and the target's
-                // parent so missing intermediate directories (e.g. "Documents")
-                // can be created inside the other app's container.
-                let dirRootGrant = SandboxAccess.grant(path: resolved.containerRoot.path, writable: true)
-                if dirRootGrant >= 0 { targetGrants.append(dirRootGrant) }
-                let parentGrant = SandboxAccess.grant(
-                    path: resolved.target.deletingLastPathComponent().path,
-                    writable: true
-                )
-                if parentGrant >= 0 { targetGrants.append(parentGrant) }
-                try SandboxAccess.withGrant(directory: resolved.containerRoot.path, writable: true) {
-                    try fileManager.createDirectory(
-                        at: resolved.target,
-                        withIntermediateDirectories: true
-                    )
+                // Build the missing chain top-down. iOS 27.0.1 only allows
+                // writes directly under the folder its sandbox extension was
+                // issued for, so each level is created with a writable grant
+                // on its immediate parent instead of one deep grant on the
+                // container root.
+                let rootPath = resolved.containerRoot.standardizedFileURL.path
+                var missing: [URL] = []
+                var cursor = resolved.target
+                while cursor.path != rootPath,
+                      cursor.path.hasPrefix(rootPath + "/"),
+                      !fileManager.fileExists(atPath: cursor.path) {
+                    missing.append(cursor)
+                    cursor = cursor.deletingLastPathComponent()
+                }
+                for url in missing.reversed() {
+                    if fileManager.fileExists(atPath: url.path) { continue }
+                    let parentPath = url.deletingLastPathComponent().path
+                    let parentGrant = SandboxAccess.grant(path: parentPath, writable: true)
+                    if parentGrant >= 0 { targetGrants.append(parentGrant) }
+                    try SandboxAccess.withGrant(directory: parentPath, writable: true) {
+                        try fileManager.createDirectory(
+                            at: url,
+                            withIntermediateDirectories: false
+                        )
+                    }
                 }
             }
             for (index, resolved) in resolvedRules.enumerated() {
@@ -454,6 +464,14 @@ enum PatchTransaction {
                 journal: journal,
                 containerResolver: containerResolver
             )
+            // Request access on each target's own folder first (iOS 27.0.1
+            // extensions only cover the folder they were issued for).
+            var inspectGrants: [Int64] = []
+            defer { for g in inspectGrants { SandboxAccess.release(g) } }
+            for p in targetParentPaths(records: journal.records, directories: journal.createdDirectories ?? [], roots: roots) {
+                let g = SandboxAccess.grant(path: p, writable: false)
+                if g >= 0 { inspectGrants.append(g) }
+            }
             let resolved = try resolvedRecords(
                 journal.records,
                 transactionDirectory: receipt.journalURL.deletingLastPathComponent(),
@@ -482,6 +500,14 @@ enum PatchTransaction {
                 journal: journal,
                 containerResolver: containerResolver
             )
+            // Writable access on every target folder first: iOS 27.0.1
+            // extensions only cover the folder they were issued for.
+            var restoreGrants: [Int64] = []
+            defer { for g in restoreGrants { SandboxAccess.release(g) } }
+            for p in targetParentPaths(records: journal.records, directories: journal.createdDirectories ?? [], roots: roots) {
+                let g = SandboxAccess.grant(path: p, writable: true)
+                if g >= 0 { restoreGrants.append(g) }
+            }
             let resolved = try resolvedRecords(
                 journal.records,
                 transactionDirectory: transactionDirectory,
@@ -930,6 +956,13 @@ enum PatchTransaction {
         createdDirectories: [DirectoryRecord],
         fileManager: FileManager
     ) throws {
+        // Folder-scoped grants for every target (see restore()).
+        var recordGrants: [Int64] = []
+        defer { for g in recordGrants { SandboxAccess.release(g) } }
+        for p in targetParentPaths(records: records, directories: createdDirectories, roots: roots) {
+            let g = SandboxAccess.grant(path: p, writable: true)
+            if g >= 0 { recordGrants.append(g) }
+        }
         var resolvedTargets: [(Record, URL)] = []
         for record in records {
             guard let root = roots[record.bundleID],
@@ -996,6 +1029,33 @@ enum PatchTransaction {
                 try fileManager.removeItem(at: target)
             }
         }
+    }
+
+    /// Parent folders of every written target / created directory, so callers
+    /// can request one extension per folder they actually touch.
+    private static func targetParentPaths(
+        records: [Record],
+        directories: [DirectoryRecord],
+        roots: [String: URL]
+    ) -> [String] {
+        var paths = Set<String>()
+        for record in records {
+            guard let root = roots[record.bundleID],
+                  let target = try? PatchPathValidator.resolveContainedTargetURL(
+                    relativePath: record.relativePath,
+                    containerRoot: root
+                  ) else { continue }
+            paths.insert(target.deletingLastPathComponent().path)
+        }
+        for directory in directories {
+            guard let root = roots[directory.bundleID],
+                  let target = try? PatchPathValidator.resolveContainedTargetURL(
+                    relativePath: directory.relativePath,
+                    containerRoot: root
+                  ) else { continue }
+            paths.insert(target.deletingLastPathComponent().path)
+        }
+        return paths.sorted()
     }
 
     private static func validateFileTarget(
