@@ -19,6 +19,7 @@
 - **Pocket Poster / Nugget**，作者 LeminLimez 及贡献者，GPL-3.0。`.tendies` 壁纸格式与相关实现基础。
 - **Dopamine**，作者 opa334 及贡献者。iOS 17/18 内核利用基础。
 - **CrazyMind90**。FilzaSlop 沙盒逃逸基础。
+- **hotd0g**: Copyright (C) 2026 Simon Münch (lostfnm), GPL-3.0. VoiceShortcuts bookmark sandbox escape used by `ThreeOneOSSix/exploit/Hotd0gShim.m` / `Hotd0gShim.h` (iOS 16–27.3 container access backend). Source: https://github.com/lostfnm/hotd0g
 
 本项目的原始部分按 GPL-3.0 发布。上述第三方代码仍受其各自版权与许可证约束；本项目不重新许可这些代码。
 
