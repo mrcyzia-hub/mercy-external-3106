@@ -53,6 +53,10 @@ enum SandboxAccess {
             if directAccessAvailable { return .direct }
             return .worseQuery
         }
+        // iOS 16: direct / MHA container-access tier. hotd0g is never used on
+        // iOS 16 (VoiceShortcuts reply shape differs and can terminate the
+        // app). MHA lease activation happens during container resolution.
+        if v.major == 16 { return .direct }
         // When the environment already allows direct container access
         // (TrollStore, no-sandbox entitlement, jailbreak) no grant is needed.
         if directAccessAvailable { return .direct }
@@ -110,6 +114,12 @@ enum SandboxAccess {
         hotd0gLock.lock()
         defer { hotd0gLock.unlock() }
         if let cached = hotd0gState { return cached }
+        // Hard safety gate: hotd0g is only safe on iOS 17+ for this app.
+        guard ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 17 else {
+            log("hotd0g: skipped on iOS < 17 (direct / MHA tier handles iOS 16)")
+            hotd0gState = false
+            return false
+        }
         let connectInfo: [AnyHashable: Any] = hd_connect() as? [AnyHashable: Any] ?? [:]
         let connected = connectInfo["ok"] as? Bool ?? false
         guard connected else {

@@ -149,6 +149,18 @@ enum ContainerStore {
         guard (try? PatchPathValidator.canonicalBundleIdentifier(bundleID)) == bundleID else {
             return nil
         }
+        // iOS 16 (MHA / direct tier): activate the MobileHouseArrest container
+        // lease before using any cached path. MCM caches the lease per process,
+        // so repeated lookups are cheap. Without this the cached path skips
+        // lease activation after the first launch and writes fail on iOS 16.
+        if ProcessInfo.processInfo.operatingSystemVersion.majorVersion <= 16 {
+            var mhaError: NSString?
+            if let mhaPath = MCMActivateContainerPath(2, bundleID, false, &mhaError),
+               isApplicationContainerPath(mhaPath) {
+                rememberResolvedContainerPath(mhaPath, for: bundleID)
+                return mhaPath
+            }
+        }
         // O(1) fast path: path resolved earlier for this bundle id.
         if let cached = cachedResolvedContainerPath(for: bundleID) {
             return cached

@@ -194,8 +194,10 @@ expect(ExploitSupportPolicy.isSupported(major: 16, minor: 7, patch: 0, build: "a
 
 // hotd0g sandbox escape tier: iOS 16 (signed installs) and builds past the
 // kernel / bad_query / worse_query windows.
-expect(ExploitSupportPolicy.supportsHotd0g(major: 16, minor: 7, patch: 0), "16.7.x hotd0g")
+expectFalse(ExploitSupportPolicy.supportsHotd0g(major: 16, minor: 7, patch: 0),
+            "16.7.x never uses hotd0g — iOS 16 stays on the direct / MHA tier")
 expectFalse(ExploitSupportPolicy.supportsHotd0g(major: 17, minor: 0, patch: 0), "17.0 stays kernel, not hotd0g")
+expectFalse(ExploitSupportPolicy.supportsHotd0g(major: 15, minor: 8, patch: 8), "15.x never uses hotd0g")
 expect(ExploitSupportPolicy.supportsHotd0g(major: 18, minor: 7, patch: 2), "18.7.2 hotd0g")
 expectFalse(ExploitSupportPolicy.supportsHotd0g(major: 18, minor: 7, patch: 1), "18.7.1 stays kernel")
 expect(ExploitSupportPolicy.supportsHotd0g(major: 26, minor: 6, patch: 2), "26.6.2 hotd0g")

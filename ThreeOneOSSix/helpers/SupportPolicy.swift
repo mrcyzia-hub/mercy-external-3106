@@ -69,12 +69,16 @@ enum ExploitSupportPolicy {
     /// environment allows it (TrollStore / no-sandbox entitlement / jailbreak).
     static let verifiedIOS16DirectRange = "16.0–16.7.x"
 
-    /// hotd0g sandbox escape (VoiceShortcuts bookmark bug). Primary backend on
-    /// iOS 16 when direct container access is unavailable (normal signed
-    /// install), and on builds past the kernel/bad_query/worse_query windows:
-    /// iOS 18.7.2+, iOS 26.6.2+ (26.6.x past bad_query, 26.7.3+ past
-    /// worse_query), iOS 27.3 beta 2+ and the 27.4–27.5 fallback tier.
-    static let verifiedIOS16Hotd0gRange = "16.0–16.7.x"
+    /// hotd0g sandbox escape (VoiceShortcuts bookmark bug). Used on builds past
+    /// the kernel/bad_query/worse_query windows: iOS 18.7.2+, iOS 26.6.2+
+    /// (26.6.x past bad_query, 26.7.3+ past worse_query), iOS 27.3 beta 2+ and
+    /// the 27.4–27.5 fallback tier.
+    ///
+    /// iOS 16 is NOT routed through hotd0g: the VoiceShortcuts XPC reply shape
+    /// differs on iOS 16 and the bookmark resolve can raise an exception that
+    /// terminates the app. iOS 16 uses the direct / MHA container-access tier
+    /// instead (see SandboxAccess.backend), which is the path that worked
+    /// before hotd0g was introduced.
     static let verifiedHotd0gRange = "18.7.2–27.3"
 
     static func supportsHotd0g(
@@ -84,7 +88,8 @@ enum ExploitSupportPolicy {
         build: String = ""
     ) -> Bool {
         guard minor >= 0, patch >= 0 else { return false }
-        if major == 15 || major == 16 { return true }
+        // iOS 15/16 never use hotd0g (direct / MHA tier only — see above).
+        if major <= 17 { return false }
         if major == 18 { return minor > 7 || (minor == 7 && patch >= 2) }
         if major == 26 { return true }
         if major == 27 {
@@ -212,10 +217,11 @@ enum ExploitSupportPolicy {
         }
         if supportsBadQuery(major: major, minor: minor, patch: patch) { return true }
         if supportsWorseQuery(major: major, minor: minor, patch: patch, build: build) { return true }
-        // hotd0g sandbox escape: iOS 16 (signed installs) and every build past
-        // the kernel / bad_query / worse_query windows (18.7.2+, 26.6.2+,
-        // 27.3 beta 2+ and 27.4–27.5 fallback).
+        // hotd0g sandbox escape: every build past the kernel / bad_query /
+        // worse_query windows (18.7.2+, 26.6.2+, 27.3 beta 2+ and 27.4–27.5).
         if supportsHotd0g(major: major, minor: minor, patch: patch, build: build) { return true }
+        // iOS 16: direct / MHA container-access tier (never hotd0g).
+        if major == 16 { return true }
         // iOS 27.3+ attempt tier: worse_query is tried and verified by the probe.
         if supportsWorseQueryAttempt(major: major, minor: minor, patch: patch) { return true }
         return false
