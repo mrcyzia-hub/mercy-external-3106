@@ -147,6 +147,39 @@ enum SandboxAccess {
 
     static var hotd0gAvailable: Bool { hotd0gEnsure() }
 
+    // MARK: - hotd0g fallback (worse_query token failures)
+
+    private static let hotd0gFallbackLock = NSLock()
+    private static var hotd0gFallbackFailedAt: Date = .distantPast
+
+    /// Folder-scoped hotd0g grant used when worse_query cannot issue or verify
+    /// a token on this device (e.g. unusual App Group signing on iOS 26.7+/27.x).
+    @discardableResult
+    static func hotd0gGrantFolder(_ rawPath: String) -> Bool {
+        let normalized = rawPath.hasPrefix("/var/") ? "/private" + rawPath : rawPath
+        guard normalized.hasPrefix("/private/var/mobile/Containers") || normalized.hasPrefix("/private/var/mobile/Media") else {
+            return false
+        }
+        hotd0gFallbackLock.lock()
+        defer { hotd0gFallbackLock.unlock() }
+        if Date().timeIntervalSince(hotd0gFallbackFailedAt) < 60 { return false }
+        let connectInfo: [AnyHashable: Any] = hd_connect() as? [AnyHashable: Any] ?? [:]
+        guard (connectInfo["ok"] as? Bool) ?? false else {
+            hotd0gFallbackFailedAt = Date()
+            log("hotd0g fallback: VoiceShortcuts XPC unavailable — \(connectInfo["error"] ?? "unknown")")
+            return false
+        }
+        let info: [AnyHashable: Any] = hd_photos_grant(normalized) as? [AnyHashable: Any] ?? [:]
+        let ok = (info["ok"] as? Bool) ?? false
+        if ok {
+            log("hotd0g fallback: folder grant OK path=\(normalized)")
+        } else {
+            hotd0gFallbackFailedAt = Date()
+            log("hotd0g fallback: grant failed path=\(normalized) stage=\(info["stage"] ?? "?") error=\(info["error"] ?? "?")")
+        }
+        return ok
+    }
+
     static var appGroup: String? {
         worse_query_app_group()
     }
@@ -341,6 +374,12 @@ enum SandboxAccess {
                 pathC = clean.utf8CString.map { Int8($0) }
                 handle = writable ? worse_query_grant_ex(&pathC, 1) : worse_query_grant(&pathC)
             }
+            // Fallback: worse_query could not issue/verify a token for this
+            // folder (seen on iOS 26.7+/27.x with certain signing setups).
+            // A folder-scoped hotd0g grant keeps writes working.
+            if handle < 0, hotd0gGrantFolder(clean) {
+                handle = hotd0gHandle
+            }
         case .unsupported:
             handle = -1
         }
@@ -431,6 +470,7 @@ enum SandboxAccess {
         case .badQuery:
             bad_query_release(handle)
         case .worseQuery:
+            if handle == hotd0gHandle { break }
             worse_query_release(handle)
         case .unsupported:
             break
